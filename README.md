@@ -3,9 +3,41 @@
 Battery monitor for a camper, written in C++ on ESP-IDF and built on the lcdwiki **ES3C28P** board: an
 ESP32-S3 with a 2.8" touchscreen.
 
-> **Status:** early bring-up. The firmware shows the overview screen
-> (battery, solar, water tanks; design in [docs/ui/overview.svg](docs/ui/overview.svg))
-> with sample values. No sensors are connected yet.
+> **Status:** the battery side works: the firmware reads up to two JK BMS
+> units over Bluetooth and shows their data. Solar and water tank values are
+> still sample values; those sensors aren't connected yet.
+
+## Screens
+
+All screens are 320×240 and touch-operated. Designs:
+[docs/ui/overview.svg](docs/ui/overview.svg) and
+[docs/ui/battery-detail.html](docs/ui/battery-detail.html) (open it in a browser).
+
+| Screen | Shows | Navigation |
+|--------|-------|------------|
+| **Overview** | Battery SOC, power and voltage (average SOC and voltage, total power of all batteries), solar power and charger status, fresh and grey water levels | Tap the battery card: battery list |
+| **Battery list** | One card per BMS: name, connection, SOC, voltage, current, power, temperatures, cell voltage difference | Back: overview. Tap a card: battery details. Gear: BMS selection |
+| **Battery details** | One battery: SOC, voltage, current, power, both temperatures, and the voltage of every cell (scroll for more) with the cell voltage difference | Back: battery list. ‹ ›: previous / next battery |
+| **BMS selection** | Every JK BMS in range, with signal strength and status; check the ones to monitor (at most 2) | Refresh: scan again. Save: store the selection. Back: cancel |
+
+Colours: green while charging, amber while discharging. The cell voltage
+difference turns amber from 0.050 V and red from 0.100 V; the lowest cell then
+takes the same colour.
+
+## Battery monitoring (JK BMS)
+
+The JK BMS client ([components/jk_bms](components/jk_bms)) connects over
+Bluetooth Low Energy (NimBLE) to up to two JK BMS units and reads their cell
+info frames: voltage, current, SOC, temperatures and all cell voltages (the
+cell count, up to 32, comes from the BMS).
+
+- **Which BMS units:** the ones checked on the BMS selection screen, matched by
+  Bluetooth address. The selection is saved in NVS and survives a reboot.
+  Until a selection is saved, the client uses every BMS whose name starts with
+  "Accu" (`CONFIG_JK_BMS_NAME_PREFIX`, set in `idf.py menuconfig`).
+- A JK BMS accepts only one Bluetooth connection: close the JK BMS phone app
+  (or other monitors) to let batmon5 connect.
+- A battery's values disappear ("--") five minutes after its last data.
 
 ## Hardware
 
@@ -25,8 +57,8 @@ expansion connector are IO2, IO3, IO14 and IO21.
 ## Building
 
 Requirements: [ESP-IDF](https://docs.espressif.com/projects/esp-idf/) **v6.1.1**.
-Third-party components (LVGL 9, esp_lvgl_port, ILI9341 and FT5x06 drivers)
-are downloaded automatically from the ESP Component Registry on the first
+Third-party components (LVGL 9, esp_lvgl_port, ILI9341 and FT5x06 drivers,
+esp-nimble-cpp) are downloaded automatically from the ESP Component Registry on the first
 build.
 
 ```bash
@@ -58,29 +90,43 @@ esptool.py --chip esp32s3 -p /dev/ttyACM0 write_flash 0 firmware-backup/factory.
 ## Configuration
 
 - [sdkconfig.defaults](sdkconfig.defaults) holds the project settings: flash
-  and PSRAM, the partition table, the USB console and the LVGL fonts.
+  and PSRAM, the partition table, the USB console, the LVGL fonts and memory
+  (LVGL uses the system heap, including PSRAM) and Bluetooth (NimBLE).
   `sdkconfig` is generated from it. After changing the defaults, regenerate it
   with `rm sdkconfig && idf.py reconfigure`.
 - [partitions.csv](partitions.csv) defines two 4 MB OTA app slots and a
   ~7.9 MB LittleFS `storage` partition.
 - Display tuning flags in [main/board.hpp](main/board.hpp):
   `kLcdInvertColor`, `kLcdBgrOrder`, `kLcdLandscape`, `kLcdMirrorX` and
-  `kLcdMirrorY`. Touch uses the same rotation
-  and mirror settings, so the display and touch stay aligned. On the overview
-  screen, the SOC arc and battery power should be green, the solar icon yellow
-  and the fresh-water bar blue.
+  `kLcdMirrorY`. On the overview screen, the SOC arc and battery power should
+  be green, the solar icon yellow and the fresh-water bar blue.
+- Touch uses the display's rotation and mirror settings plus two touch-only
+  settings in `board.hpp`, both measured on this board:
+  - `kTouchFlipNativeX`: the touch controller's vertical axis runs opposite to
+    the display's;
+  - `kTouchCalX` / `kTouchCalY`: a two-point calibration per axis. Without it
+    touch is squeezed toward the middle of the screen. To recalibrate, log the
+    touch points (`lv_indev_get_point()` on `LV_EVENT_PRESSED`), tap targets
+    at known positions and enter the logged and the real coordinates.
 
 ## Project layout
 
 ```
 main/
-  batmon5.cpp          app_main()
-  ui_overview.cpp/.hpp overview screen (battery, solar, water)
-  display.cpp/.hpp     backlight, ILI9341 (SPI2), FT6336 touch (I2C0), LVGL port
-  lvgl_lock.hpp        RAII guard for the LVGL port lock
-  board.hpp            board pins and panel settings
+  batmon5.cpp             app_main(): NVS, display, UI, JK BMS client, update loop
+  ui_app.cpp/.hpp         all screens and the navigation between them
+  ui_overview.cpp/.hpp    overview screen (battery, solar, water)
+  ui_battery.cpp/.hpp     battery list and battery details screens
+  ui_bms_select.cpp/.hpp  BMS selection screen
+  ui_common.cpp/.hpp      palette, fonts and widget helpers
+  bms_settings.cpp/.hpp   BMS selection in NVS
+  display.cpp/.hpp        backlight, ILI9341 (SPI2), FT6336 touch (I2C0), LVGL port
+  lvgl_lock.hpp           RAII guard for the LVGL port lock
+  board.hpp               board pins, panel and touch settings
   idf_component.yml
-docs/ui/               screen designs (SVG)
+components/jk_bms/        JK BMS Bluetooth client (esp-nimble-cpp)
+docs/ui/                  screen designs (SVG, HTML)
+docs/watertanks.md        how to connect the water tank level senders
 partitions.csv
 sdkconfig.defaults
 ```
