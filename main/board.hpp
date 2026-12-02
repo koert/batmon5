@@ -37,8 +37,8 @@ inline constexpr bool kLcdBgrOrder = true;
  * flip kLcdMirrorX / kLcdMirrorY; touch follows the same settings, plus the
  * touch-only flips below. */
 inline constexpr bool kLcdLandscape = true;
-inline constexpr bool kLcdMirrorX = false;
-inline constexpr bool kLcdMirrorY = false;
+inline constexpr bool kLcdMirrorX = true;
+inline constexpr bool kLcdMirrorY = true;
 
 /* ---- Touch: FT6336G on I2C (bus shared with ES8311 codec + IIC connector) ---- */
 /* Extra touch flips on top of the display's, on the panel's native portrait axes
@@ -51,12 +51,14 @@ inline constexpr bool kTouchFlipNativeY = false;
 /* Touch calibration, in screen coordinates after the flips and the landscape swap:
  * two reference points per axis, where the touch reported `raw` for a tap on `screen`.
  * Measured on the hardware by tapping crosshairs at x/y = 20 and 300/220: without it,
- * touch is squeezed toward the middle (a tap at y=20 reported y=46). */
+ * touch is squeezed toward the middle. Measured with both mirror flags off, then converted
+ * to the 180-degree rotation (raw -> size - raw, screen -> size - 1 - screen); redo that
+ * when changing a mirror flag. */
 struct TouchAxisCal {
     int32_t raw_a, screen_a, raw_b, screen_b;
 };
-inline constexpr TouchAxisCal kTouchCalX = {31, 20, 294, 300};
-inline constexpr TouchAxisCal kTouchCalY = {46, 20, 214, 220};
+inline constexpr TouchAxisCal kTouchCalX = {26, 19, 289, 299};
+inline constexpr TouchAxisCal kTouchCalY = {26, 19, 194, 219};
 
 inline constexpr i2c_port_num_t kI2cPort = I2C_NUM_0;
 inline constexpr gpio_num_t kI2cPinSda = GPIO_NUM_16;
