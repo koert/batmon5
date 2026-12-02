@@ -22,6 +22,10 @@ void App::create(Callbacks callbacks)
         detail_slot_ = slot;
         show(Page::Detail);
     };
+    list_cb.toggle_monitoring = [this] {
+        if (cb_.set_monitoring) cb_.set_monitoring(!monitoring());
+        refresh();
+    };
     list_.create(std::move(list_cb));
 
     BatteryDetailScreen::Callbacks detail_cb;
@@ -55,6 +59,7 @@ void App::update(const BatteryData *batteries, uint8_t count, const std::vector<
 void App::show(Page page)
 {
     LvglLock lock;  // recursive: also fine when called from an LVGL event
+    if (page_ == Page::Select && page != Page::Select && cb_.stop_discovery) cb_.stop_discovery();
     page_ = page;
     switch (page) {
         case Page::Overview:
@@ -81,11 +86,11 @@ void App::refresh()
         case Page::Overview:
             break;  // updated directly through overview()
         case Page::List:
-            list_.update(batteries_.data(), count_);
+            list_.update(batteries_.data(), count_, monitoring(), !cb_.can_monitor || cb_.can_monitor());
             break;
         case Page::Detail:
-            /* The battery was deselected meanwhile: back to the list */
-            if (detail_slot_ >= count_ || batteries_[detail_slot_].bmsName.empty()) {
+            /* Monitoring is off or the battery was deselected meanwhile: back to the list */
+            if (!monitoring() || detail_slot_ >= count_ || batteries_[detail_slot_].bmsName.empty()) {
                 show(Page::List);
                 return;
             }

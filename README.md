@@ -16,7 +16,7 @@ All screens are 320×240 and touch-operated. Designs:
 | Screen | Shows | Navigation |
 |--------|-------|------------|
 | **Overview** | Battery SOC, power and voltage (average SOC and voltage, total power of all batteries), solar power and charger status, fresh and grey water levels | Tap the battery card: battery list |
-| **Battery list** | One card per BMS: name, connection, SOC, voltage, current, power, temperatures, cell voltage difference | Back: overview. Tap a card: battery details. Gear: BMS selection |
+| **Battery list** | One card per BMS: name, connection, SOC, voltage, current, power, temperatures, cell voltage difference | Back: overview. Tap a card: battery details. Switch: monitoring on/off. Gear: BMS selection |
 | **Battery details** | One battery: SOC, voltage, current, power, both temperatures, and the voltage of every cell (scroll for more) with the cell voltage difference | Back: battery list. ‹ ›: previous / next battery |
 | **BMS selection** | Every JK BMS in range, with signal strength and status; check the ones to monitor (at most 2) | Refresh: scan again. Save: store the selection. Back: cancel |
 
@@ -37,6 +37,9 @@ cell count, up to 32, comes from the BMS).
   "Accu" (`CONFIG_JK_BMS_NAME_PREFIX`, set in `idf.py menuconfig`).
 - A JK BMS accepts only one Bluetooth connection: close the JK BMS phone app
   (or other monitors) to let batmon5 connect.
+- **On/off:** the switch on the battery list turns monitoring off, for example to
+  use the JK BMS phone app: all BMS units are disconnected and the overview shows
+  "Off". The state is saved in NVS and survives a reboot; the BMS selection is kept.
 - A battery's values disappear ("--") five minutes after its last data.
 
 ## Hardware
@@ -119,7 +122,7 @@ main/
   ui_battery.cpp/.hpp     battery list and battery details screens
   ui_bms_select.cpp/.hpp  BMS selection screen
   ui_common.cpp/.hpp      palette, fonts and widget helpers
-  bms_settings.cpp/.hpp   BMS selection in NVS
+  bms_settings.cpp/.hpp   BMS selection and monitoring on/off in NVS
   display.cpp/.hpp        backlight, ILI9341 (SPI2), FT6336 touch (I2C0), LVGL port
   lvgl_lock.hpp           RAII guard for the LVGL port lock
   board.hpp               board pins, panel and touch settings

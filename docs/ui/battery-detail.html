@@ -28,6 +28,18 @@
     - Save stores the selection (BLE MAC address + name) in NVS and reconnects; back arrow = cancel.
     - Saved devices stay listed at the top (checked) even when not in range ("Not found").
     - The refresh button starts a new scan; while scanning it shows "Scanning…".
+    7. Battery list with monitoring off.
+  Monitoring switch (header of the battery list, left of the gear):
+    - One switch for all batteries; the BMS selection is kept. Takes effect at once, no confirmation.
+    - Off: disconnect every BMS and stop the background scans and reconnects, so that another client
+      (the JK phone app) can connect. The battery cards are replaced by one message card, the header
+      shows "Off", and old values are dropped. The details screen can't be opened.
+    - On: connect to the selected devices again; values show "--" until data arrives.
+    - The state is stored in NVS and survives a restart; default on. The overview shows "Off".
+    - With monitoring off, BMS selection still works: it scans only while that screen is open, and Save
+      stores the selection without connecting or switching monitoring on.
+    - When an empty BMS selection was saved, the switch is disabled and drawn off.
+    - 36x20 px, touch area 48x40 px. LVGL: lv_switch.
   LVGL: gear = LV_SYMBOL_SETTINGS, refresh = LV_SYMBOL_REFRESH, check mark = LV_SYMBOL_OK
   (built into the Montserrat fonts).
 -->
@@ -78,7 +90,15 @@
   .cell .v { width: 46px; text-align: right; font-weight: 600; }
   .push { margin-top: auto; }
 
+  .sw { width: 48px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .sw i { width: 36px; height: 20px; border-radius: 10px; background: #3A434E; box-sizing: border-box;
+          padding: 2px; display: flex; }
+  .sw i::before { content: ""; width: 16px; height: 16px; border-radius: 8px; background: #9AA5B1; }
+  .sw.on i { background: #3DDC84; justify-content: flex-end; }
+  .sw.on i::before { background: #101418; }
+
   /* list screen */
+  .msg { flex-grow: 1; align-items: center; justify-content: center; gap: 8px; text-align: center; }
   .list { flex-grow: 1; display: flex; flex-direction: column; gap: 6px; padding: 0 6px 6px; }
   .bcard { height: 94px; flex-shrink: 0; gap: 4px; }
   .line { display: flex; align-items: center; justify-content: space-between; height: 20px; }
@@ -111,7 +131,7 @@
 <p class="intro">Mock-up at 2× zoom of the 320×240 display. The list shows every connected JK BMS;
 tapping a card opens its detail page, and the arrows page through the BMS units. The gear button
 opens the BMS selection screen, where the found JK BMS devices to monitor are checked; the selection
-is saved in NVS.</p>
+is saved in NVS. The switch on the list turns battery monitoring on and off.</p>
 
 <div class="gallery">
 
@@ -122,6 +142,7 @@ is saved in NVS.</p>
     <span class="icon back"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 L5 8 L10 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     <span class="title" style="flex-grow:1">BATTERIES</span>
     <span class="lbl">2 connected</span>
+    <span class="sw on" title="Monitoring on/off"><i></i></span>
     <span class="icon back" title="Select BMS devices"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
   </div>
   <div class="list">
@@ -145,7 +166,7 @@ is saved in NVS.</p>
     </div>
   </div>
 </div></div>
-<figcaption>1. Battery list – back arrow returns to the overview; tap a card for details; gear opens BMS selection</figcaption>
+<figcaption>1. Battery list – back arrow returns to the overview; tap a card for details; the switch turns monitoring off; gear opens BMS selection</figcaption>
 </figure>
 
 <!-- ===================== 2. Details: Accu 1 ===================== -->
@@ -318,6 +339,26 @@ is saved in NVS.</p>
   </div>
 </div></div>
 <figcaption>6. BMS selection – scanning; saved Accu 2 is out of range but stays selected. Save is disabled until the selection changes</figcaption>
+</figure>
+
+<!-- ===================== 7. Battery list: monitoring off ===================== -->
+<figure>
+<div class="zoom"><div class="screen">
+  <div class="hdr">
+    <span class="icon back"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 L5 8 L10 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span class="title" style="flex-grow:1">BATTERIES</span>
+    <span class="lbl">Off</span>
+    <span class="sw" title="Monitoring on/off"><i></i></span>
+    <span class="icon back" title="Select BMS devices"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+  </div>
+  <div class="list">
+    <div class="card msg">
+      <span class="name">Monitoring is off</span>
+      <span class="lbl">The batteries are disconnected,<br>so the JK app can connect to them.</span>
+    </div>
+  </div>
+</div></div>
+<figcaption>7. Battery list – monitoring off; the switch turns it on again</figcaption>
 </figure>
 
 </div>

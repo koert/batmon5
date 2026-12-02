@@ -22,6 +22,9 @@
     1000 W and more is shown in kW with one decimal.
     Grey water bar: amber above 75 %, red above 90 %.
     Unknown values show "--".
+    Battery monitoring off: grey "Off" instead of the SOC, no "SOC" label, empty arc and battery icon,
+    power and voltage "--". Solar and water are not affected. The card still opens the battery list,
+    which has the switch.
   Tapping the battery card opens the battery list (see battery-detail.html).
 -->
 <style>
@@ -58,8 +61,9 @@
 </head>
 <body>
 <h1>batmon5 – overview screen</h1>
-<p class="intro">Mock-up at 2× zoom of the 320×240 display, converted from overview.svg. Three states:
-the sample values from the design, low battery with warnings, and no data.</p>
+<p class="intro">Mock-up at 2× zoom of the 320×240 display, converted from overview.svg. Four states:
+the sample values from the design, low battery with warnings, no data, and
+battery monitoring off.</p>
 
 <div class="gallery">
 
@@ -226,6 +230,58 @@ the sample values from the design, low battery with warnings, and no data.</p>
   <div class="bar" style="left:174px;top:210px"></div>
 </div></div>
 <figcaption>3. No data – every value shows "--"</figcaption>
+</figure>
+
+<!-- ===================== 4. Battery monitoring off ===================== -->
+<figure>
+<div class="zoom"><div class="screen">
+  <!-- Battery card -->
+  <div class="card" style="left:6px;top:6px;width:152px;height:228px"></div>
+  <div class="a" style="left:15px;top:14px;width:17px;height:11px;box-sizing:border-box;border:2px solid #9AA5B1;border-radius:2px"></div>
+  <div class="a" style="left:32px;top:17px;width:2px;height:5px;background:#9AA5B1"></div>
+  <div class="t title" style="--b:24;left:40px">BATTERY</div>
+  <svg class="a" style="left:25px;top:29px" width="114" height="114" viewBox="25 29 114 114" aria-hidden="true">
+    <circle cx="82" cy="86" r="52" fill="none" stroke="#2A323C" stroke-width="10" stroke-linecap="round" stroke-dasharray="245.0 326.7" transform="rotate(135 82 86)"/>
+  </svg>
+  <div class="t s36 b7 lbl mid" style="--b:99;left:82px">Off</div>
+  <div class="div" style="left:16px;top:148px;width:132px"></div>
+  <div class="t s40 b7 mid" style="--b:192;left:82px">--<span class="unit b7" style="margin-left:4px">W</span></div>
+  <div class="div" style="left:16px;top:207px;width:132px"></div>
+  <div class="t s14 lbl" style="--b:225;left:16px">Voltage</div>
+  <div class="t s14 b6 end" style="--b:225;left:148px">--<span class="lbl" style="margin-left:2px">V</span></div>
+
+  <!-- Solar card -->
+  <div class="card" style="left:164px;top:6px;width:150px;height:112px"></div>
+  <svg class="a" style="left:172px;top:12px" width="16" height="16" viewBox="172 12 16 16" aria-hidden="true">
+    <g stroke="#FFC940" stroke-width="1.5" stroke-linecap="round">
+      <circle cx="180" cy="19.5" r="3.5" fill="#FFC940"/>
+      <line x1="180" y1="12" x2="180" y2="13.5"/><line x1="180" y1="25.5" x2="180" y2="27"/>
+      <line x1="172.5" y1="19.5" x2="174" y2="19.5"/><line x1="186" y1="19.5" x2="187.5" y2="19.5"/>
+      <line x1="174.7" y1="14.2" x2="175.8" y2="15.3"/><line x1="184.2" y1="23.7" x2="185.3" y2="24.8"/>
+      <line x1="174.7" y1="24.8" x2="175.8" y2="23.7"/><line x1="184.2" y1="15.3" x2="185.3" y2="14.2"/>
+    </g>
+  </svg>
+  <div class="t title" style="--b:24;left:194px">SOLAR</div>
+  <div class="div" style="left:174px;top:32px;width:130px"></div>
+  <div class="t s40 b7 mid" style="--b:76;left:239px">186<span class="unit b7" style="margin-left:4px">W</span></div>
+  <div class="div" style="left:174px;top:91px;width:130px"></div>
+  <div class="t s14 lbl" style="--b:109;left:174px">Status</div>
+  <div class="t s14 b6 end" style="--b:109;left:304px">Bulk</div>
+
+  <!-- Water card -->
+  <div class="card" style="left:164px;top:124px;width:150px;height:110px"></div>
+  <svg class="a" style="left:174px;top:128px" width="12" height="16" viewBox="174 128 12 16" aria-hidden="true">
+    <path d="M180 129 C180 129 175 135 175 138.5 A5 5 0 0 0 185 138.5 C185 135 180 129 180 129 Z" fill="#3B9EFF"/>
+  </svg>
+  <div class="t title" style="--b:142;left:194px">WATER</div>
+  <div class="t s14 lbl" style="--b:166;left:174px">Fresh</div>
+  <div class="t s14 b6 end" style="--b:166;left:304px">65%</div>
+  <div class="bar" style="left:174px;top:172px"><i style="width:65%;background:#3B9EFF"></i></div>
+  <div class="t s14 lbl" style="--b:204;left:174px">Grey</div>
+  <div class="t s14 b6 end" style="--b:204;left:304px">40%</div>
+  <div class="bar" style="left:174px;top:210px"><i style="width:40%;background:#B39B77"></i></div>
+</div></div>
+<figcaption>4. Battery monitoring off – solar and water are shown as usual</figcaption>
 </figure>
 
 </div>

@@ -236,8 +236,8 @@ void OverviewScreen::create_battery_card(lv_obj_t *scr)
     soc_arc_ = arc;
 
     soc_.create(scr, kFontSoc, kColValue, kFontUnit, 0, 82, 99, Align::Center);
-    lv_obj_t *soc_label = text_at(scr, "SOC", kFontSmall, kColLabel, 0, 138);
-    lv_obj_set_x(soc_label, 82 - text_width(soc_label) / 2);
+    soc_label_ = text_at(scr, "SOC", kFontSmall, kColLabel, 0, 138);
+    lv_obj_set_x(soc_label_, 82 - text_width(soc_label_) / 2);
 
     divider_create(scr, 16, 148, 132);
     batt_power_.create(scr, kFontPower, kColValue, kFontUnit, 4, 82, 192, Align::Center);
@@ -348,6 +348,8 @@ void OverviewScreen::set_battery(std::optional<int> soc_pct, std::optional<float
     LvglLock lock;
 
     /* SOC */
+    soc_.set_color(kColValue);
+    lv_obj_set_hidden(soc_label_, false);
     if (!soc_pct) {
         lv_arc_set_value(soc_arc_, 0);
         lv_obj_set_width(batt_icon_fill_, 0);
@@ -378,6 +380,15 @@ void OverviewScreen::set_battery(std::optional<int> soc_pct, std::optional<float
         std::snprintf(buf.data(), buf.size(), "--");
     }
     batt_voltage_.set(buf.data(), "V");
+}
+
+void OverviewScreen::set_battery_off()
+{
+    LvglLock lock;  // recursive
+    set_battery(std::nullopt, std::nullopt, std::nullopt);
+    soc_.set("Off", "");
+    soc_.set_color(kColLabel);
+    lv_obj_set_hidden(soc_label_, true);
 }
 
 void OverviewScreen::set_solar(std::optional<float> power_w, const char *status)

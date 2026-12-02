@@ -33,6 +33,9 @@ public:
     void set_battery(std::optional<int> soc_pct, std::optional<float> power_w,
                      std::optional<float> voltage_v);
 
+    /** Battery monitoring is off: "Off" instead of the SOC, the other battery values "--". */
+    void set_battery_off();
+
     /**
      * @param power_w solar (PV) power
      * @param status  charger state text, e.g. "Off", "Bulk", "Absorption", "Float", "Fault"
@@ -76,6 +79,7 @@ private:
     std::function<void()> on_battery_click_;
     lv_obj_t *soc_arc_ = nullptr;
     lv_obj_t *batt_icon_fill_ = nullptr;
+    lv_obj_t *soc_label_ = nullptr;  // "SOC" below the value
     ValueLabel soc_;
     ValueLabel batt_power_;
     ValueLabel batt_voltage_;

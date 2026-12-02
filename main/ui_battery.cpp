@@ -136,6 +136,7 @@ void BatteryListScreen::create(Callbacks callbacks)
     lv_obj_t *title = title_create(hdr, "BATTERIES");
     lv_obj_set_flex_grow(title, 1);
     status_ = text_create(hdr, "", font::kSmall, color::kLabel);
+    create_switch(hdr);
     icon_button_create(
         hdr, LV_SYMBOL_SETTINGS, 40,
         [](lv_event_t *e) {
@@ -162,6 +163,53 @@ void BatteryListScreen::create(Callbacks callbacks)
     lv_obj_set_width(empty_, LV_PCT(100));
     lv_obj_set_style_text_align(empty_, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_top(empty_, 60, 0);
+
+    off_ = card_create(list);
+    lv_obj_set_size(off_, LV_PCT(100), 240 - 40 - 6);
+    lv_obj_set_flex_align(off_, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(off_, 8, 0);
+    text_create(off_, "Monitoring is off");
+    lv_obj_t *off_text = text_create(
+        off_, "The batteries are disconnected,\nso the JK app can connect to them.", font::kSmall,
+        color::kLabel);
+    lv_obj_set_style_text_align(off_text, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_hidden(off_, true);
+}
+
+/* Monitoring switch: 36x20 px in a 48x40 px touch area. The switch only shows the state (see
+ * update()); the area takes the tap. */
+void BatteryListScreen::create_switch(lv_obj_t *parent)
+{
+    switch_area_ = box_create(parent, LV_FLEX_FLOW_ROW);
+    lv_obj_set_size(switch_area_, 48, 40);
+    lv_obj_set_flex_align(switch_area_, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_clickable(switch_area_, true);
+    lv_obj_add_event_cb(
+        switch_area_,
+        [](lv_event_t *e) {
+            auto *self = static_cast<BatteryListScreen *>(lv_event_get_user_data(e));
+            if (self->cb_.toggle_monitoring) self->cb_.toggle_monitoring();
+        },
+        LV_EVENT_CLICKED, this);
+
+    switch_ = lv_switch_create(switch_area_);
+    lv_obj_remove_style_all(switch_);
+    lv_obj_set_size(switch_, 36, 20);
+    lv_obj_set_clickable(switch_, false);
+    for (lv_part_t part : {LV_PART_MAIN, LV_PART_KNOB}) {
+        lv_obj_set_style_bg_opa(switch_, LV_OPA_COVER, part);
+        lv_obj_set_style_radius(switch_, LV_RADIUS_CIRCLE, part);
+    }
+    lv_obj_set_style_bg_color(switch_, lv_color_hex(color::kDisabled), 0);
+    lv_obj_set_style_bg_color(switch_, lv_color_hex(color::kOk), LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(switch_, lv_color_hex(color::kTrack), LV_STATE_DISABLED);
+    lv_obj_set_style_pad_all(switch_, -2, LV_PART_KNOB);  // 16 px knob
+    lv_obj_set_style_bg_color(switch_, lv_color_hex(color::kLabel), LV_PART_KNOB);
+    lv_obj_set_style_bg_color(switch_, lv_color_hex(color::kBg),
+                              lv_style_selector_t(LV_PART_KNOB) | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(switch_, lv_color_hex(color::kDisabled),
+                              lv_style_selector_t(LV_PART_KNOB) | LV_STATE_DISABLED);
 }
 
 void BatteryListScreen::create_card(lv_obj_t *parent, Card &c, uint8_t slot)
@@ -207,12 +255,19 @@ void BatteryListScreen::create_card(lv_obj_t *parent, Card &c, uint8_t slot)
     c.diff.create(diff_box, "V");
 }
 
-void BatteryListScreen::update(const BatteryData *batteries, uint8_t count)
+void BatteryListScreen::update(const BatteryData *batteries, uint8_t count, bool monitoring,
+                               bool can_monitor)
 {
+    lv_obj_set_state(switch_, LV_STATE_CHECKED, monitoring && can_monitor);
+    lv_obj_set_disabled(switch_, !can_monitor);
+    lv_obj_set_disabled(switch_area_, !can_monitor);
+    const bool off = !monitoring && can_monitor;  // nothing selected: the "No batteries" text instead
+    lv_obj_set_hidden(off_, !off);
+
     int used = 0;
     int connected = 0;
     for (Card &c : cards_) {
-        const bool in_use = c.slot < count && !batteries[c.slot].bmsName.empty();
+        const bool in_use = monitoring && c.slot < count && !batteries[c.slot].bmsName.empty();
         lv_obj_set_hidden(c.card, !in_use);
         if (!in_use) {
             continue;
@@ -239,10 +294,10 @@ void BatteryListScreen::update(const BatteryData *batteries, uint8_t count)
         show_diff(c.diff, bat);
     }
 
-    lv_obj_set_hidden(empty_, used > 0);
+    lv_obj_set_hidden(empty_, off || used > 0);
     Buf buf;
     std::snprintf(buf.data(), buf.size(), "%d connected", connected);
-    lv_label_set_text(status_, used > 0 ? buf.data() : "");
+    lv_label_set_text(status_, off ? "Off" : used > 0 ? buf.data() : "");
 }
 
 /* ------------------------------------------------------------------------ */

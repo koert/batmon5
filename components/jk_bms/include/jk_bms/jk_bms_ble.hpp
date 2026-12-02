@@ -82,7 +82,17 @@ public:
     std::vector<BmsDeviceId> getMonitoredDevices();
 
     // Start a full discovery scan (any task): every JK BMS in range ends up in getFoundDevices()
-    void requestDiscovery() { _discoveryRequested = true; }
+    // (also while monitoring is off)
+    void requestDiscovery() {
+        _discoveryCancelled = false;
+        _discoveryRequested = true;
+    }
+    // The discovery results are no longer needed (any task): drops a scan that has not started yet
+    // and, while monitoring is off, stops a running one
+    void cancelDiscovery() {
+        _discoveryRequested = false;
+        _discoveryCancelled = true;
+    }
     bool isScanning() const { return _scanning || _discoveryRequested; }
 
     // JK BMS devices seen by any scan since boot, oldest first (any task)
@@ -101,9 +111,14 @@ public:
 
     // Enable/disable monitoring (safe to call from any task; the BMS task applies it).
     // Disabled: scanning stops, all BMS connections are closed, battery values are cleared
-    // and incoming data is ignored. Enabled again: scan/connect resumes.
+    // and incoming data is ignored; only requestDiscovery() still scans, and setSelection() is
+    // stored without connecting. Enabled again: scan/connect resumes.
     // Call before begin() to start with monitoring off.
     void setMonitoringEnabled(bool enabled) { _monitoringEnabled = enabled; }
+    bool isMonitoringEnabled() const { return _monitoringEnabled; }
+
+    // False when the saved selection is empty: there is nothing to monitor (any task)
+    bool hasMonitorTargets();
 
 private:
     class ScanCallbacks : public NimBLEScanCallbacks {
@@ -153,6 +168,7 @@ private:
 
     // Selection (bms task)
     void applySelection(const std::vector<BmsDeviceId>& devices);
+    void applyUiRequests();  // pending selection and discovery; also while monitoring is off
 
     // Monitoring on/off (bms task)
     void stopMonitoring();    // stop scan, disconnect all, clear values
@@ -192,6 +208,7 @@ private:
     uint32_t _lastScanTime = 0;
     volatile bool _scanning = false;          // cleared by the scan-end callback (NimBLE host task)
     volatile bool _discoveryRequested = false;  // set by the UI, started by the bms task
+    volatile bool _discoveryCancelled = false;  // set by the UI, handled by the bms task
     volatile bool _discoveryScan = false;     // the running scan is a full discovery: no early stop
     volatile bool _monitoringEnabled = true;  // requested state, set by the UI
     bool _monitoringStopped = false;          // applied state, only touched by the BMS task

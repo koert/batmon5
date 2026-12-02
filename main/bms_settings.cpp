@@ -11,6 +11,7 @@ namespace {
 
 constexpr const char *TAG = "bms_settings";
 constexpr const char *kNamespace = "bms";
+constexpr const char *kMonitorNamespace = "monitor";  // separate: save() erases all of "bms"
 constexpr uint8_t kMaxDevices = 8;
 
 /* Keys: "count", and per device i: "addr<i>", "type<i>", "name<i>". */
@@ -95,6 +96,33 @@ esp_err_t save(const std::vector<BmsDeviceId> &devices)
         ESP_LOGI(TAG, "saved %u BMS device(s)", count);
     } else {
         ESP_LOGE(TAG, "save failed: %s", esp_err_to_name(err));
+    }
+    return err;
+}
+
+bool load_monitoring()
+{
+    nvs_handle_t nvs;
+    if (nvs_open(kMonitorNamespace, NVS_READONLY, &nvs) != ESP_OK) {
+        return true;  // never saved
+    }
+    uint8_t enabled = 1;
+    nvs_get_u8(nvs, "enabled", &enabled);
+    nvs_close(nvs);
+    return enabled != 0;
+}
+
+esp_err_t save_monitoring(bool enabled)
+{
+    nvs_handle_t nvs;
+    esp_err_t err = nvs_open(kMonitorNamespace, NVS_READWRITE, &nvs);
+    if (err == ESP_OK) {
+        err = nvs_set_u8(nvs, "enabled", enabled ? 1 : 0);
+        if (err == ESP_OK) err = nvs_commit(nvs);
+        nvs_close(nvs);
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "saving the monitoring state failed: %s", esp_err_to_name(err));
     }
     return err;
 }

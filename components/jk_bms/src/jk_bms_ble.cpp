@@ -184,6 +184,15 @@ std::vector<BmsDeviceId> JKBmsBle::getMonitoredDevices() {
     return result;
 }
 
+bool JKBmsBle::hasMonitorTargets() {
+    if (!_dataMutex) return false;
+    xSemaphoreTake(_dataMutex, portMAX_DELAY);
+    // Without a selection, devices are found by name prefix: there is always something to look for
+    bool result = !(_selectionMode || _selectionPending) || !_monitored.empty();
+    xSemaphoreGive(_dataMutex);
+    return result;
+}
+
 std::vector<FoundBms> JKBmsBle::getFoundDevices() {
     std::vector<FoundBms> result;
     if (!_foundMutex) return result;
@@ -290,6 +299,7 @@ void JKBmsBle::loop() {
             stopMonitoring();
             _monitoringStopped = true;
         }
+        applyUiRequests();
         return;
     }
     if (_monitoringStopped) {
@@ -297,26 +307,7 @@ void JKBmsBle::loop() {
         resumeMonitoring();
     }
 
-    // New selection from the UI
-    if (_selectionPending) {
-        xSemaphoreTake(_dataMutex, portMAX_DELAY);
-        std::vector<BmsDeviceId> selection = _pendingSelection;
-        _selectionPending = false;
-        xSemaphoreGive(_dataMutex);
-        applySelection(selection);
-    }
-
-    // Discovery scan requested by the UI: restart any running scan as a full-length one
-    if (_discoveryRequested) {
-        if (_scanning) {
-            _pScan->stop();
-            _scanning = false;
-        }
-        _discoveryScan = true;
-        _discoveryRequested = false;
-        startScan();
-        if (!_scanning) _discoveryScan = false;
-    }
+    applyUiRequests();
 
     uint32_t now = now_ms();
 
@@ -405,6 +396,40 @@ void JKBmsBle::loop() {
     expireStaleData();
 }
 
+void JKBmsBle::applyUiRequests() {
+    // New selection from the UI
+    if (_selectionPending) {
+        xSemaphoreTake(_dataMutex, portMAX_DELAY);
+        std::vector<BmsDeviceId> selection = _pendingSelection;
+        _selectionPending = false;
+        xSemaphoreGive(_dataMutex);
+        applySelection(selection);
+    }
+
+    // The selection screen was closed. While monitoring is on, let a running scan end by itself:
+    // it also finds missing batteries.
+    if (_discoveryCancelled) {
+        _discoveryCancelled = false;
+        if (!_monitoringEnabled && _scanning) {
+            _pScan->stop();
+            _scanning = false;
+            _discoveryScan = false;
+        }
+    }
+
+    // Discovery scan requested by the UI: restart any running scan as a full-length one
+    if (_discoveryRequested) {
+        if (_scanning) {
+            _pScan->stop();
+            _scanning = false;
+        }
+        _discoveryScan = true;
+        _discoveryRequested = false;
+        startScan();
+        if (!_scanning) _discoveryScan = false;
+    }
+}
+
 void JKBmsBle::checkHealth(uint8_t connIndex, uint32_t now) {
     BmsConnection& conn = _connections[connIndex];
     if (!conn.connected) return;
@@ -466,6 +491,7 @@ void JKBmsBle::stopMonitoring() {
         _pScan->stop();
         _scanning = false;
     }
+    _discoveryScan = false;
     for (uint8_t i = 0; i < _numConnections; i++) {
         disconnect(i);
         _connections[i].connectPending = false;
@@ -672,6 +698,11 @@ bool JKBmsBle::connectToDevice(uint8_t connIndex) {
 
     const int maxRetries = 3;
     for (int attempt = 1; attempt <= maxRetries; attempt++) {
+        // Turned off meanwhile: give up, loop() stops everything on its next pass
+        if (!_monitoringEnabled) {
+            conn.connectionState = BmsConnection::State::DISCONNECTED;
+            return false;
+        }
         _pScan->stop();
         sleep_ms(200);
         _scanning = false;

@@ -47,7 +47,9 @@ void update_overview()
             count++;
         }
     }
-    if (count == 0) {
+    if (!jk_bms.isMonitoringEnabled()) {
+        app.overview().set_battery_off();
+    } else if (count == 0) {
         app.overview().set_battery(std::nullopt, std::nullopt, std::nullopt);
     } else {
         app.overview().set_battery(static_cast<int>(soc / count + 0.5f), power, voltage / count);
@@ -64,10 +66,18 @@ extern "C" void app_main(void)
     ui::App::Callbacks callbacks;
     callbacks.monitored = [] { return jk_bms.getMonitoredDevices(); };
     callbacks.start_discovery = [] { jk_bms.requestDiscovery(); };
+    callbacks.stop_discovery = [] { jk_bms.cancelDiscovery(); };
     callbacks.save_selection = [](const std::vector<BmsDeviceId> &selection) {
         bms_settings::save(selection);
         jk_bms.setSelection(selection);
     };
+    callbacks.monitoring = [] { return jk_bms.isMonitoringEnabled(); };
+    callbacks.can_monitor = [] { return jk_bms.hasMonitorTargets(); };
+    callbacks.set_monitoring = [](bool enabled) {
+        jk_bms.setMonitoringEnabled(enabled);
+        bms_settings::save_monitoring(enabled);
+    };
+    jk_bms.setMonitoringEnabled(bms_settings::load_monitoring());
     app.create(std::move(callbacks));
     app.overview().set_solar(186.0f, "Bulk");
     app.overview().set_water(65, 40);

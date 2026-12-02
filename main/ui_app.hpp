@@ -27,7 +27,11 @@ public:
     struct Callbacks {
         std::function<std::vector<BmsDeviceId>()> monitored;  // the current BMS selection
         std::function<void()> start_discovery;
+        std::function<void()> stop_discovery;                 // the BMS selection was closed
         std::function<void(const std::vector<BmsDeviceId> &)> save_selection;
+        std::function<bool()> monitoring;                     // is monitoring on?
+        std::function<bool()> can_monitor;                    // is there any BMS to monitor?
+        std::function<void(bool)> set_monitoring;
     };
 
     /** Build all screens and show the overview. Call once after display::init(). */
@@ -48,6 +52,7 @@ private:
     void show(Page page);
     void refresh();  // the visible screen, LVGL lock held
     void page_detail(int step);
+    bool monitoring() const { return !cb_.monitoring || cb_.monitoring(); }
 
     Callbacks cb_;
     OverviewScreen overview_;
