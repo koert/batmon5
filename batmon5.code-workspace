@@ -1,0 +1,11 @@
+{
+	"folders": [
+		{
+			"name": "batmon5",
+			"path": "."
+		}
+	],
+	"settings": {
+		"idf.currentSetup": "/home/koert/.espressif/v6.1.1/esp-idf"
+	}
+}
