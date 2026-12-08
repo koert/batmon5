@@ -3,9 +3,9 @@
 Battery monitor for a camper, written in C++ on ESP-IDF and built on the lcdwiki **ES3C28P** board: an
 ESP32-S3 with a 2.8" touchscreen.
 
-> **Status:** the battery side works: the firmware reads up to two JK BMS
-> units over Bluetooth and shows their data. Solar and water tank values are
-> still sample values; those sensors aren't connected yet.
+> **Status:** the firmware reads up to two JK BMS units over Bluetooth and the
+> solar charge controller over WiFi, and shows their data. The water tank values
+> are still sample values; those sensors aren't connected yet.
 
 ## Screens
 
@@ -41,6 +41,29 @@ cell count, up to 32, comes from the BMS).
   use the JK BMS phone app: all BMS units are disconnected and the overview shows
   "Off". The state is saved in NVS and survives a reboot; the BMS selection is kept.
 - A battery's values disappear ("--") five minutes after its last data.
+
+## Solar (Epever)
+
+The solar values come from the solar controller: a separate ESP32 that reads an
+Epever charge controller (project `../epever`). It runs its own WiFi access point.
+The epever client ([components/epever_client](components/epever_client)) joins that
+access point and reads `GET http://192.168.4.1/api/status` every 2 seconds. WiFi and
+Bluetooth share the radio.
+
+- **WiFi settings:** `idf.py menuconfig` → *Solar controller (Epever)*: network name
+  (default `Camper-Solar`), password, address and poll interval. Keep the password
+  out of git: copy [sdkconfig.defaults.local.example](sdkconfig.defaults.local.example)
+  to `sdkconfig.defaults.local` (git-ignored), enter `AP_SSID` and `AP_PASSWORD` from
+  the solar controller's `include/secrets.h`, then run
+  `rm sdkconfig && idf.py reconfigure`. An empty network name turns the client off.
+- **Overview solar card:** the solar panel power and the charge state (`Boost`,
+  `Float`, `Equalize`, or `Off` when not charging). A battery problem reported by
+  the Epever replaces the charge state: `High V`, `Low V`, `LVD`, `Fault`,
+  `Too hot` or `Too cold`.
+- When there is no data, the power shows "--" and the status says why: `No WiFi`
+  (not connected to the access point), `No reply` (connected, but the API doesn't
+  answer) or `No data` (the solar controller gets no answer from the Epever, or
+  its values are more than 15 seconds old).
 
 ## Hardware
 
@@ -94,7 +117,9 @@ esptool.py --chip esp32s3 -p /dev/ttyACM0 write_flash 0 firmware-backup/factory.
 
 - [sdkconfig.defaults](sdkconfig.defaults) holds the project settings: flash
   and PSRAM, the partition table, the USB console, the LVGL fonts and memory
-  (LVGL uses the system heap, including PSRAM) and Bluetooth (NimBLE).
+  (LVGL's heap is in PSRAM, see [main/lvgl_mem.cpp](main/lvgl_mem.cpp)),
+  Bluetooth (NimBLE) and WiFi (small buffer counts). Internal RAM is tight: WiFi
+  needs about 26 KB of it at startup.
   `sdkconfig` is generated from it. After changing the defaults, regenerate it
   with `rm sdkconfig && idf.py reconfigure`.
 - [partitions.csv](partitions.csv) defines two 4 MB OTA app slots and a
@@ -116,7 +141,7 @@ esptool.py --chip esp32s3 -p /dev/ttyACM0 write_flash 0 firmware-backup/factory.
 
 ```
 main/
-  batmon5.cpp             app_main(): NVS, display, UI, JK BMS client, update loop
+  batmon5.cpp             app_main(): NVS, display, UI, JK BMS and epever clients, update loop
   ui_app.cpp/.hpp         all screens and the navigation between them
   ui_overview.cpp/.hpp    overview screen (battery, solar, water)
   ui_battery.cpp/.hpp     battery list and battery details screens
@@ -125,13 +150,16 @@ main/
   bms_settings.cpp/.hpp   BMS selection and monitoring on/off in NVS
   display.cpp/.hpp        backlight, ILI9341 (SPI2), FT6336 touch (I2C0), LVGL port
   lvgl_lock.hpp           RAII guard for the LVGL port lock
+  lvgl_mem.cpp            LVGL allocator: LVGL's heap in PSRAM
   board.hpp               board pins, panel and touch settings
   idf_component.yml
 components/jk_bms/        JK BMS Bluetooth client (esp-nimble-cpp)
+components/epever_client/ solar controller WiFi client (REST API of ../epever)
 docs/ui/                  screen designs (SVG, HTML)
 docs/watertanks.md        how to connect the water tank level senders
 partitions.csv
 sdkconfig.defaults
+sdkconfig.defaults.local  git-ignored: solar controller WiFi password (see the .example)
 ```
 
 LVGL runs in its own task, started by esp_lvgl_port. Any LVGL call made from

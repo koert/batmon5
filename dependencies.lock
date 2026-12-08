@@ -1,4 +1,14 @@
 dependencies:
+  espressif/cjson:
+    component_hash: e788323270d90738662d66fffa910bfe1fba019bba087f01557e70c40485b469
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.7.19~2
   espressif/cmake_utilities:
     component_hash: 351350613ceafba240b761b4ea991e0f231ac7a9f59a9ee901f751bddc0bb18f
     dependencies:
@@ -121,12 +131,13 @@ dependencies:
       type: service
     version: 9.6.0
 direct_dependencies:
+- espressif/cjson
 - espressif/esp_lcd_ili9341
 - espressif/esp_lcd_touch_ft5x06
 - espressif/esp_lvgl_port
 - h2zero/esp-nimble-cpp
 - idf
 - lvgl/lvgl
-manifest_hash: 69cb5e2c5e01d5cf5a9b7860f632cf9a005f96687383138e3ead042b240865e0
+manifest_hash: 336da38f0486c5f9ab7d97c4fd515de5a3dc0dd94f87cb362519c3ac17289887
 target: esp32s3
 version: 3.0.0

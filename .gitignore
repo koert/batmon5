@@ -4,3 +4,4 @@ sdkconfig
 sdkconfig.old
 build.log
 firmware-backup/
+sdkconfig.defaults.local

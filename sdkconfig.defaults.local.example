@@ -1,0 +1,5 @@
+# Copy to sdkconfig.defaults.local (git-ignored) and set the solar controller's WiFi:
+# AP_SSID and AP_PASSWORD from ../epever/include/secrets.h.
+# Then: rm sdkconfig && idf.py reconfigure
+CONFIG_EPEVER_WIFI_SSID="Camper-Solar"
+CONFIG_EPEVER_WIFI_PASSWORD="change-me-please"

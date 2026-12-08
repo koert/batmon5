@@ -38,7 +38,7 @@ public:
 
     /**
      * @param power_w solar (PV) power
-     * @param status  charger state text, e.g. "Off", "Bulk", "Absorption", "Float", "Fault"
+     * @param status  charger state text, e.g. "Off", "Boost", "Float", "No WiFi"
      */
     void set_solar(std::optional<float> power_w, const char *status);
 
