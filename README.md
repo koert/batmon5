@@ -4,8 +4,7 @@ Battery monitor for a camper, written in C++ on ESP-IDF and built on the lcdwiki
 ESP32-S3 with a 2.8" touchscreen.
 
 > **Status:** the firmware reads up to two JK BMS units over Bluetooth and the
-> solar charge controller over WiFi, and shows their data. The water tank values
-> are still sample values; those sensors aren't connected yet.
+> solar charge controller over WiFi, and shows their data.
 
 ## Screens
 
@@ -15,7 +14,7 @@ All screens are 320×240 and touch-operated. Designs:
 
 | Screen | Shows | Navigation |
 |--------|-------|------------|
-| **Overview** | Battery SOC, power and voltage (average SOC and voltage, total power of all batteries), solar power and charger status, fresh and grey water levels | Tap the battery card: battery list |
+| **Overview** | Battery SOC, power and voltage (average SOC and voltage, total power of all batteries), solar power and charger status | Tap the battery card: battery list |
 | **Battery list** | One card per BMS: name, connection, SOC, voltage, current, power, temperatures, cell voltage difference | Back: overview. Tap a card: battery details. Switch: monitoring on/off. Gear: BMS selection |
 | **Battery details** | One battery: SOC, voltage, current, power, both temperatures, and the voltage of every cell (scroll for more) with the cell voltage difference | Back: battery list. ‹ ›: previous / next battery |
 | **BMS selection** | Every JK BMS in range, with signal strength and status; check the ones to monitor (at most 2) | Refresh: scan again. Save: store the selection. Back: cancel |
@@ -60,6 +59,9 @@ Bluetooth share the radio.
   `Float`, `Equalize`, or `Off` when not charging). A battery problem reported by
   the Epever replaces the charge state: `High V`, `Low V`, `LVD`, `Fault`,
   `Too hot` or `Too cold`.
+- The large sun on that card gets brighter with the power: dark grey at 0 W or
+  without data, full yellow at 300 W and more (`kSolarMaxW` in
+  [main/ui_overview.cpp](main/ui_overview.cpp)).
 - When there is no data, the power shows "--" and the status says why: `No WiFi`
   (not connected to the access point), `No reply` (connected, but the API doesn't
   answer) or `No data` (the solar controller gets no answer from the Epever, or
@@ -127,7 +129,7 @@ esptool.py --chip esp32s3 -p /dev/ttyACM0 write_flash 0 firmware-backup/factory.
 - Display tuning flags in [main/board.hpp](main/board.hpp):
   `kLcdInvertColor`, `kLcdBgrOrder`, `kLcdLandscape`, `kLcdMirrorX` and
   `kLcdMirrorY`. On the overview screen, the SOC arc and battery power should
-  be green, the solar icon yellow and the fresh-water bar blue.
+  be green and the small solar icon yellow.
 - Touch uses the display's rotation and mirror settings plus two touch-only
   settings in `board.hpp`, both measured on this board:
   - `kTouchFlipNativeX`: the touch controller's vertical axis runs opposite to
@@ -143,7 +145,7 @@ esptool.py --chip esp32s3 -p /dev/ttyACM0 write_flash 0 firmware-backup/factory.
 main/
   batmon5.cpp             app_main(): NVS, display, UI, JK BMS and epever clients, update loop
   ui_app.cpp/.hpp         all screens and the navigation between them
-  ui_overview.cpp/.hpp    overview screen (battery, solar, water)
+  ui_overview.cpp/.hpp    overview screen (battery, solar)
   ui_battery.cpp/.hpp     battery list and battery details screens
   ui_bms_select.cpp/.hpp  BMS selection screen
   ui_common.cpp/.hpp      palette, fonts and widget helpers
@@ -156,7 +158,7 @@ main/
 components/jk_bms/        JK BMS Bluetooth client (esp-nimble-cpp)
 components/epever_client/ solar controller WiFi client (REST API of ../epever)
 docs/ui/                  screen designs (SVG, HTML)
-docs/watertanks.md        how to connect the water tank level senders
+docs/watertanks.md        how to connect water tank level senders (not used by the firmware)
 partitions.csv
 sdkconfig.defaults
 sdkconfig.defaults.local  git-ignored: solar controller WiFi password (see the .example)

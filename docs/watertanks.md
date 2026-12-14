@@ -79,8 +79,8 @@ pins.
 3. Map 0–190 Ω to 0–100 %. Whether 0 Ω means empty or full depends on the
    sender, so check it (see below).
 4. Because the output is stepped, averaging a few readings is enough.
-5. Pass the levels to the overview screen with
-   `OverviewScreen::set_water(fresh_pct, grey_pct)`.
+5. Show the levels. The overview screen no longer has a water card, so this
+   needs a new place in the UI.
 
 The formula assumes the 3.3 V rail really is 3.3 V. If the readings drift,
 measure the rail and put the measured value in the formula.

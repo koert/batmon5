@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -37,18 +39,14 @@ public:
     void set_battery_off();
 
     /**
-     * @param power_w solar (PV) power
+     * @param power_w solar (PV) power; also sets the brightness of the large sun
      * @param status  charger state text, e.g. "Off", "Boost", "Float", "No WiFi"
      */
     void set_solar(std::optional<float> power_w, const char *status);
 
-    /**
-     * @param fresh_pct drinking water tank level, 0..100
-     * @param grey_pct  grey water tank level, 0..100
-     */
-    void set_water(std::optional<int> fresh_pct, std::optional<int> grey_pct);
-
 private:
+    static constexpr size_t kSunRays = 8;
+
     enum class Align { Left, Center, Right };
 
     /* A value with an optional unit in a different font, sharing one baseline,
@@ -72,8 +70,6 @@ private:
 
     void create_battery_card(lv_obj_t *scr);
     void create_solar_card(lv_obj_t *scr);
-    void create_water_card(lv_obj_t *scr);
-    static void set_tank(ValueLabel &label, lv_obj_t *bar, std::optional<int> pct);
 
     lv_obj_t *screen_ = nullptr;
     std::function<void()> on_battery_click_;
@@ -85,10 +81,8 @@ private:
     ValueLabel batt_voltage_;
     ValueLabel solar_power_;
     ValueLabel solar_status_;
-    ValueLabel fresh_pct_;
-    ValueLabel grey_pct_;
-    lv_obj_t *fresh_bar_ = nullptr;
-    lv_obj_t *grey_bar_ = nullptr;
+    lv_obj_t *sun_disc_ = nullptr;  // large sun, its brightness follows the solar power
+    std::array<lv_obj_t *, kSunRays> sun_rays_{};
 };
 
 }  // namespace ui

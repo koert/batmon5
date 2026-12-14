@@ -8,7 +8,7 @@
       background #101418   card #1B2128   track #2A323C
       label      #9AA5B1   value #FFFFFF
       battery ok #3DDC84   warn #FFB020   alarm #FF5A5A
-      solar      #FFC940   fresh #3B9EFF  grey water #B39B77
+      solar      #FFC940   no sun #2A323C (track)
   -->
 
   <!-- Screen background -->
@@ -42,7 +42,7 @@
   <text x="148" y="225" font-size="14" font-weight="600" fill="#FFFFFF" text-anchor="end">12.84<tspan fill="#9AA5B1" dx="2">V</tspan></text>
 
   <!-- ===== Solar card ===== -->
-  <rect x="164" y="6" width="150" height="112" rx="8" fill="#1B2128"/>
+  <rect x="164" y="6" width="150" height="228" rx="8" fill="#1B2128"/>
 
   <!-- title + sun icon -->
   <g stroke="#FFC940" stroke-width="1.5" stroke-linecap="round">
@@ -58,31 +58,27 @@
   </g>
   <text x="194" y="24" font-size="14" font-weight="600" fill="#9AA5B1" letter-spacing="1">SOLAR</text>
 
-  <!-- Power -->
-  <line x1="174" y1="32" x2="304" y2="32" stroke="#2A323C"/>
-  <text x="239" y="76" font-size="40" font-weight="700" fill="#FFFFFF" text-anchor="middle">186<tspan font-size="24" fill="#9AA5B1" dx="4">W</tspan></text>
+  <!-- Large sun, in the place of the SOC arc: its brightness follows the solar power. Track colour at
+       0 W or without data, else blended towards #FFC940: 20% just above 0 W, 100% at 300 W
+       and more. Here 186 W = 70%. -->
+  <circle cx="239" cy="90" r="22" fill="#BE9B3F"/>
+  <g stroke="#BE9B3F" stroke-width="6" stroke-linecap="round">
+    <line x1="272.0" y1="90.0" x2="282.0" y2="90.0"/>
+    <line x1="262.3" y1="113.3" x2="269.4" y2="120.4"/>
+    <line x1="239.0" y1="123.0" x2="239.0" y2="133.0"/>
+    <line x1="215.7" y1="113.3" x2="208.6" y2="120.4"/>
+    <line x1="206.0" y1="90.0" x2="196.0" y2="90.0"/>
+    <line x1="215.7" y1="66.7" x2="208.6" y2="59.6"/>
+    <line x1="239.0" y1="57.0" x2="239.0" y2="47.0"/>
+    <line x1="262.3" y1="66.7" x2="269.4" y2="59.6"/>
+  </g>
 
-  <!-- Status row: Off / Bulk / Absorption / Float / Fault -->
-  <line x1="174" y1="91" x2="304" y2="91" stroke="#2A323C"/>
-  <text x="174" y="109" font-size="14" fill="#9AA5B1">Status</text>
-  <text x="304" y="109" font-size="14" font-weight="600" fill="#FFFFFF" text-anchor="end">Bulk</text>
+  <!-- Power and status row: same lines as the battery card's power and voltage -->
+  <line x1="174" y1="148" x2="304" y2="148" stroke="#2A323C"/>
+  <text x="239" y="192" font-size="40" font-weight="700" fill="#FFFFFF" text-anchor="middle">186<tspan font-size="24" fill="#9AA5B1" dx="4">W</tspan></text>
 
-  <!-- ===== Water card ===== -->
-  <rect x="164" y="124" width="150" height="110" rx="8" fill="#1B2128"/>
-
-  <!-- title + droplet icon -->
-  <path d="M180 129 C180 129 175 135 175 138.5 A5 5 0 0 0 185 138.5 C185 135 180 129 180 129 Z" fill="#3B9EFF"/>
-  <text x="194" y="142" font-size="14" font-weight="600" fill="#9AA5B1" letter-spacing="1">WATER</text>
-
-  <!-- Fresh (drinking) water: 65% -->
-  <text x="174" y="166" font-size="14" fill="#9AA5B1">Fresh</text>
-  <text x="304" y="166" font-size="14" font-weight="600" fill="#FFFFFF" text-anchor="end">65%</text>
-  <rect x="174" y="172" width="130" height="12" rx="6" fill="#2A323C"/>
-  <rect x="174" y="172" width="84.5" height="12" rx="6" fill="#3B9EFF"/>
-
-  <!-- Grey water: 40% (turns amber > 75%, red > 90%) -->
-  <text x="174" y="204" font-size="14" fill="#9AA5B1">Grey</text>
-  <text x="304" y="204" font-size="14" font-weight="600" fill="#FFFFFF" text-anchor="end">40%</text>
-  <rect x="174" y="210" width="130" height="12" rx="6" fill="#2A323C"/>
-  <rect x="174" y="210" width="52" height="12" rx="6" fill="#B39B77"/>
+  <!-- Status: Off / Float / Boost / Equalize, a battery fault or the link state -->
+  <line x1="174" y1="207" x2="304" y2="207" stroke="#2A323C"/>
+  <text x="174" y="225" font-size="14" fill="#9AA5B1">Status</text>
+  <text x="304" y="225" font-size="14" font-weight="600" fill="#FFFFFF" text-anchor="end">Boost</text>
 </svg>

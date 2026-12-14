@@ -129,7 +129,6 @@ extern "C" void app_main(void)
     };
     jk_bms.setMonitoringEnabled(bms_settings::load_monitoring());
     app.create(std::move(callbacks));
-    app.overview().set_water(65, 40);
 
     const std::optional<std::vector<BmsDeviceId>> selection = bms_settings::load();
     if (jk_bms.begin(batteries, kNumBatteries, selection ? &*selection : nullptr)) {

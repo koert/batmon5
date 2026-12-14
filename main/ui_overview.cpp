@@ -28,14 +28,14 @@ constexpr uint32_t kColOk        = 0x3DDC84;
 constexpr uint32_t kColWarn      = 0xFFB020;
 constexpr uint32_t kColAlarm     = 0xFF5A5A;
 constexpr uint32_t kColSolar     = 0xFFC940;
-constexpr uint32_t kColFresh     = 0x3B9EFF;
-constexpr uint32_t kColGreyWater = 0xB39B77;
 
 /* ---- Thresholds ---- */
 constexpr int kSocAlarmPct  = 20;   // SOC below this: red
 constexpr int kSocWarnPct   = 40;   // SOC below this: amber
-constexpr int kGreyWarnPct  = 75;   // grey water above this: amber
-constexpr int kGreyAlarmPct = 90;   // grey water above this: red
+
+/* ---- Large sun: its brightness follows the solar power ---- */
+constexpr float kSolarMaxW     = 300.0f;  // full brightness at this power and above
+constexpr float kSunMinBright  = 0.2f;    // brightness just above 0 W, so it stays visible
 
 constexpr const lv_font_t *kFontSmall = &lv_font_montserrat_14;
 constexpr const lv_font_t *kFontUnit  = &lv_font_montserrat_24;
@@ -106,22 +106,6 @@ void divider_create(lv_obj_t *parent, int32_t x, int32_t y, int32_t w)
     rect_create(parent, x, y, w, 1, kColTrack);
 }
 
-lv_obj_t *bar_create(lv_obj_t *parent, int32_t x, int32_t y, uint32_t color)
-{
-    lv_obj_t *bar = lv_bar_create(parent);
-    lv_obj_remove_style_all(bar);
-    lv_obj_set_pos(bar, x, y);
-    lv_obj_set_size(bar, 130, 12);
-    lv_bar_set_range(bar, 0, 100);
-    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(bar, lv_color_hex(kColTrack), LV_PART_MAIN);
-    lv_obj_set_style_radius(bar, 6, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(bar, lv_color_hex(color), LV_PART_INDICATOR);
-    lv_obj_set_style_radius(bar, 6, LV_PART_INDICATOR);
-    return bar;
-}
-
 struct PowerText {
     std::array<char, 16> value;
     const char *unit;
@@ -147,6 +131,19 @@ PowerText format_power(std::optional<float> w, bool show_sign)
         out.unit = "kW";
     }
     return out;
+}
+
+/* Colour of the large sun: the track colour at 0 W (as displayed) or without data, else
+ * blended towards yellow in proportion to the power. */
+lv_color_t sun_color(std::optional<float> power_w)
+{
+    float bright = 0.0f;
+    if (power_w && std::lround(*power_w) > 0) {
+        const float share = std::min(*power_w / kSolarMaxW, 1.0f);
+        bright = kSunMinBright + (1.0f - kSunMinBright) * share;
+    }
+    return lv_color_mix(lv_color_hex(kColSolar), lv_color_hex(kColTrack),
+                        static_cast<uint8_t>(std::lround(bright * 255.0f)));
 }
 
 int clamp_pct(int pct)
@@ -249,7 +246,7 @@ void OverviewScreen::create_battery_card(lv_obj_t *scr)
 
 void OverviewScreen::create_solar_card(lv_obj_t *scr)
 {
-    rect_create(scr, 164, 6, 150, 112, kColCard, 8);
+    rect_create(scr, 164, 6, 150, 228, kColCard, 8);
 
     /* Title with sun icon: disc plus eight short rays around (180,20). */
     static const lv_point_precise_t rays[8][2] = {
@@ -268,33 +265,27 @@ void OverviewScreen::create_solar_card(lv_obj_t *scr)
     rect_create(scr, 176, 16, 8, 8, kColSolar, LV_RADIUS_CIRCLE);
     title_at(scr, "SOLAR", 194, 24);
 
-    divider_create(scr, 174, 32, 130);
-    solar_power_.create(scr, kFontPower, kColValue, kFontUnit, 4, 239, 76, Align::Center);
+    /* Large sun around (239,90); set_solar() sets its colour. */
+    static const lv_point_precise_t sun_rays[kSunRays][2] = {
+        {{272, 90}, {282, 90}}, {{262, 113}, {269, 120}},
+        {{239, 123}, {239, 133}}, {{216, 113}, {209, 120}},
+        {{206, 90}, {196, 90}}, {{216, 67}, {209, 60}},
+        {{239, 57}, {239, 47}}, {{262, 67}, {269, 60}},
+    };
+    for (size_t i = 0; i < kSunRays; i++) {
+        sun_rays_[i] = lv_line_create(scr);
+        lv_line_set_points(sun_rays_[i], sun_rays[i], 2);
+        lv_obj_set_style_line_width(sun_rays_[i], 6, 0);
+        lv_obj_set_style_line_rounded(sun_rays_[i], true, 0);
+    }
+    sun_disc_ = rect_create(scr, 217, 68, 44, 44, kColTrack, LV_RADIUS_CIRCLE);
 
-    divider_create(scr, 174, 91, 130);
-    text_at(scr, "Status", kFontSmall, kColLabel, 174, 109);
-    solar_status_.create(scr, kFontSmall, kColValue, nullptr, 0, 304, 109, Align::Right);
-}
+    divider_create(scr, 174, 148, 130);
+    solar_power_.create(scr, kFontPower, kColValue, kFontUnit, 4, 239, 192, Align::Center);
 
-void OverviewScreen::create_water_card(lv_obj_t *scr)
-{
-    rect_create(scr, 164, 124, 150, 110, kColCard, 8);
-
-    /* Title with droplet icon: a circle plus a square turned 45 degrees on top. */
-    lv_obj_t *tip = rect_create(scr, 177, 132, 6, 6, kColFresh);
-    lv_obj_set_style_transform_pivot_x(tip, 3, 0);
-    lv_obj_set_style_transform_pivot_y(tip, 3, 0);
-    lv_obj_set_style_transform_rotation(tip, 450, 0);
-    rect_create(scr, 175, 133, 10, 10, kColFresh, LV_RADIUS_CIRCLE);
-    title_at(scr, "WATER", 194, 142);
-
-    text_at(scr, "Fresh", kFontSmall, kColLabel, 174, 166);
-    fresh_pct_.create(scr, kFontSmall, kColValue, nullptr, 0, 304, 166, Align::Right);
-    fresh_bar_ = bar_create(scr, 174, 172, kColFresh);
-
-    text_at(scr, "Grey", kFontSmall, kColLabel, 174, 204);
-    grey_pct_.create(scr, kFontSmall, kColValue, nullptr, 0, 304, 204, Align::Right);
-    grey_bar_ = bar_create(scr, 174, 210, kColGreyWater);
+    divider_create(scr, 174, 207, 130);
+    text_at(scr, "Status", kFontSmall, kColLabel, 174, 225);
+    solar_status_.create(scr, kFontSmall, kColValue, nullptr, 0, 304, 225, Align::Right);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -314,7 +305,6 @@ void OverviewScreen::create(std::function<void()> on_battery_click)
 
         create_battery_card(scr);
         create_solar_card(scr);
-        create_water_card(scr);
 
         /* Transparent touch area over the battery card, on top of its labels: opens the
          * battery list. Lightens the card a little while pressed. */
@@ -338,7 +328,6 @@ void OverviewScreen::create(std::function<void()> on_battery_click)
     /* Start with every value unknown. */
     set_battery(std::nullopt, std::nullopt, std::nullopt);
     set_solar(std::nullopt, nullptr);
-    set_water(std::nullopt, std::nullopt);
 }
 
 void OverviewScreen::set_battery(std::optional<int> soc_pct, std::optional<float> power_w,
@@ -397,33 +386,12 @@ void OverviewScreen::set_solar(std::optional<float> power_w, const char *status)
     const PowerText power = format_power(power_w, false);
     solar_power_.set(power.value.data(), power.unit);
     solar_status_.set(status ? status : "--");
-}
 
-void OverviewScreen::set_tank(ValueLabel &label, lv_obj_t *bar, std::optional<int> pct)
-{
-    if (!pct) {
-        label.set("--");
-        lv_bar_set_value(bar, 0, LV_ANIM_OFF);
-        return;
+    const lv_color_t color = sun_color(power_w);
+    lv_obj_set_style_bg_color(sun_disc_, color, 0);
+    for (lv_obj_t *ray : sun_rays_) {
+        lv_obj_set_style_line_color(ray, color, 0);
     }
-    const int value = clamp_pct(*pct);
-    std::array<char, 8> buf;
-    std::snprintf(buf.data(), buf.size(), "%d%%", value);
-    label.set(buf.data());
-    lv_bar_set_value(bar, value, LV_ANIM_OFF);
-}
-
-void OverviewScreen::set_water(std::optional<int> fresh_pct, std::optional<int> grey_pct)
-{
-    LvglLock lock;
-    set_tank(fresh_pct_, fresh_bar_, fresh_pct);
-    set_tank(grey_pct_, grey_bar_, grey_pct);
-
-    const int grey = grey_pct.value_or(0);
-    const uint32_t grey_color = grey > kGreyAlarmPct ? kColAlarm
-                              : grey > kGreyWarnPct  ? kColWarn
-                                                     : kColGreyWater;
-    lv_obj_set_style_bg_color(grey_bar_, lv_color_hex(grey_color), LV_PART_INDICATOR);
 }
 
 }  // namespace ui

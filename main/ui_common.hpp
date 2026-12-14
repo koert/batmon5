@@ -23,8 +23,6 @@ inline constexpr uint32_t kOk        = 0x3DDC84;
 inline constexpr uint32_t kWarn      = 0xFFB020;
 inline constexpr uint32_t kAlarm     = 0xFF5A5A;
 inline constexpr uint32_t kSolar     = 0xFFC940;
-inline constexpr uint32_t kFresh     = 0x3B9EFF;
-inline constexpr uint32_t kGreyWater = 0xB39B77;
 }  // namespace color
 
 namespace font {

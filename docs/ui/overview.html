@@ -15,15 +15,16 @@
     background #101418   card #1B2128   track #2A323C
     label      #9AA5B1   value #FFFFFF
     battery ok #3DDC84   warn #FFB020   alarm #FF5A5A
-    solar      #FFC940   fresh #3B9EFF  grey water #B39B77
+    solar      #FFC940   no sun #2A323C (track)
   Rules:
     SOC arc + battery icon: red below 20 %, amber below 40 %, green otherwise.
     Battery power: green with "+" while charging, amber with "-" while discharging;
     1000 W and more is shown in kW with one decimal.
-    Grey water bar: amber above 75 %, red above 90 %.
+    Large sun: brightness follows the solar power. Track colour at 0 W or without data, else blended
+    towards the solar yellow: 20 % just above 0 W, 100 % at 300 W and more.
     Unknown values show "--".
     Battery monitoring off: grey "Off" instead of the SOC, no "SOC" label, empty arc and battery icon,
-    power and voltage "--". Solar and water are not affected. The card still opens the battery list,
+    power and voltage "--". Solar is not affected. The card still opens the battery list,
     which has the switch.
   Tapping the battery card opens the battery list (see battery-detail.html).
 -->
@@ -44,8 +45,6 @@
   .a { position: absolute; }
   .card { position: absolute; background: #1B2128; border-radius: 8px; }
   .div { position: absolute; height: 1px; background: #2A323C; }
-  .bar { position: absolute; width: 130px; height: 12px; border-radius: 6px; background: #2A323C; }
-  .bar i { display: block; height: 12px; border-radius: 6px; }
 
   /* Text by baseline: Montserrat's baseline sits 0.86 em below the top of a 1 em line box */
   .t { position: absolute; line-height: 1; white-space: nowrap; top: calc(var(--b) * 1px - 0.86em); }
@@ -90,7 +89,7 @@ battery monitoring off.</p>
   <div class="t s14 b6 end" style="--b:225;left:148px">12.84<span class="lbl" style="margin-left:2px">V</span></div>
 
   <!-- Solar card -->
-  <div class="card" style="left:164px;top:6px;width:150px;height:112px"></div>
+  <div class="card" style="left:164px;top:6px;width:150px;height:228px"></div>
   <svg class="a" style="left:172px;top:12px" width="16" height="16" viewBox="172 12 16 16" aria-hidden="true">
     <g stroke="#FFC940" stroke-width="1.5" stroke-linecap="round">
       <circle cx="180" cy="19.5" r="3.5" fill="#FFC940"/>
@@ -101,26 +100,26 @@ battery monitoring off.</p>
     </g>
   </svg>
   <div class="t title" style="--b:24;left:194px">SOLAR</div>
-  <div class="div" style="left:174px;top:32px;width:130px"></div>
-  <div class="t s40 b7 mid" style="--b:76;left:239px">186<span class="unit b7" style="margin-left:4px">W</span></div>
-  <div class="div" style="left:174px;top:91px;width:130px"></div>
-  <div class="t s14 lbl" style="--b:109;left:174px">Status</div>
-  <div class="t s14 b6 end" style="--b:109;left:304px">Bulk</div>
-
-  <!-- Water card -->
-  <div class="card" style="left:164px;top:124px;width:150px;height:110px"></div>
-  <svg class="a" style="left:174px;top:128px" width="12" height="16" viewBox="174 128 12 16" aria-hidden="true">
-    <path d="M180 129 C180 129 175 135 175 138.5 A5 5 0 0 0 185 138.5 C185 135 180 129 180 129 Z" fill="#3B9EFF"/>
+  <svg class="a" style="left:189px;top:40px" width="100" height="100" viewBox="189 40 100 100" aria-hidden="true">
+    <circle cx="239" cy="90" r="22" fill="#BE9B3F"/>
+    <g stroke="#BE9B3F" stroke-width="6" stroke-linecap="round">
+      <line x1="272.0" y1="90.0" x2="282.0" y2="90.0"/>
+      <line x1="262.3" y1="113.3" x2="269.4" y2="120.4"/>
+      <line x1="239.0" y1="123.0" x2="239.0" y2="133.0"/>
+      <line x1="215.7" y1="113.3" x2="208.6" y2="120.4"/>
+      <line x1="206.0" y1="90.0" x2="196.0" y2="90.0"/>
+      <line x1="215.7" y1="66.7" x2="208.6" y2="59.6"/>
+      <line x1="239.0" y1="57.0" x2="239.0" y2="47.0"/>
+      <line x1="262.3" y1="66.7" x2="269.4" y2="59.6"/>
+    </g>
   </svg>
-  <div class="t title" style="--b:142;left:194px">WATER</div>
-  <div class="t s14 lbl" style="--b:166;left:174px">Fresh</div>
-  <div class="t s14 b6 end" style="--b:166;left:304px">65%</div>
-  <div class="bar" style="left:174px;top:172px"><i style="width:65%;background:#3B9EFF"></i></div>
-  <div class="t s14 lbl" style="--b:204;left:174px">Grey</div>
-  <div class="t s14 b6 end" style="--b:204;left:304px">40%</div>
-  <div class="bar" style="left:174px;top:210px"><i style="width:40%;background:#B39B77"></i></div>
+  <div class="div" style="left:174px;top:148px;width:130px"></div>
+  <div class="t s40 b7 mid" style="--b:192;left:239px">186<span class="unit b7" style="margin-left:4px">W</span></div>
+  <div class="div" style="left:174px;top:207px;width:130px"></div>
+  <div class="t s14 lbl" style="--b:225;left:174px">Status</div>
+  <div class="t s14 b6 end" style="--b:225;left:304px">Boost</div>
 </div></div>
-<figcaption>1. Sample values from the design – charging, normal levels</figcaption>
+<figcaption>1. Sample values from the design – charging, sun on the panels</figcaption>
 </figure>
 
 <!-- ===================== 2. Low battery, warnings ===================== -->
@@ -146,7 +145,7 @@ battery monitoring off.</p>
   <div class="t s14 b6 end" style="--b:225;left:148px">12.41<span class="lbl" style="margin-left:2px">V</span></div>
 
   <!-- Solar card: night -->
-  <div class="card" style="left:164px;top:6px;width:150px;height:112px"></div>
+  <div class="card" style="left:164px;top:6px;width:150px;height:228px"></div>
   <svg class="a" style="left:172px;top:12px" width="16" height="16" viewBox="172 12 16 16" aria-hidden="true">
     <g stroke="#FFC940" stroke-width="1.5" stroke-linecap="round">
       <circle cx="180" cy="19.5" r="3.5" fill="#FFC940"/>
@@ -157,26 +156,26 @@ battery monitoring off.</p>
     </g>
   </svg>
   <div class="t title" style="--b:24;left:194px">SOLAR</div>
-  <div class="div" style="left:174px;top:32px;width:130px"></div>
-  <div class="t s40 b7 mid" style="--b:76;left:239px">0<span class="unit b7" style="margin-left:4px">W</span></div>
-  <div class="div" style="left:174px;top:91px;width:130px"></div>
-  <div class="t s14 lbl" style="--b:109;left:174px">Status</div>
-  <div class="t s14 b6 end" style="--b:109;left:304px">Off</div>
-
-  <!-- Water card: grey water 82 % (amber) -->
-  <div class="card" style="left:164px;top:124px;width:150px;height:110px"></div>
-  <svg class="a" style="left:174px;top:128px" width="12" height="16" viewBox="174 128 12 16" aria-hidden="true">
-    <path d="M180 129 C180 129 175 135 175 138.5 A5 5 0 0 0 185 138.5 C185 135 180 129 180 129 Z" fill="#3B9EFF"/>
+  <svg class="a" style="left:189px;top:40px" width="100" height="100" viewBox="189 40 100 100" aria-hidden="true">
+    <circle cx="239" cy="90" r="22" fill="#2A323C"/>
+    <g stroke="#2A323C" stroke-width="6" stroke-linecap="round">
+      <line x1="272.0" y1="90.0" x2="282.0" y2="90.0"/>
+      <line x1="262.3" y1="113.3" x2="269.4" y2="120.4"/>
+      <line x1="239.0" y1="123.0" x2="239.0" y2="133.0"/>
+      <line x1="215.7" y1="113.3" x2="208.6" y2="120.4"/>
+      <line x1="206.0" y1="90.0" x2="196.0" y2="90.0"/>
+      <line x1="215.7" y1="66.7" x2="208.6" y2="59.6"/>
+      <line x1="239.0" y1="57.0" x2="239.0" y2="47.0"/>
+      <line x1="262.3" y1="66.7" x2="269.4" y2="59.6"/>
+    </g>
   </svg>
-  <div class="t title" style="--b:142;left:194px">WATER</div>
-  <div class="t s14 lbl" style="--b:166;left:174px">Fresh</div>
-  <div class="t s14 b6 end" style="--b:166;left:304px">20%</div>
-  <div class="bar" style="left:174px;top:172px"><i style="width:20%;background:#3B9EFF"></i></div>
-  <div class="t s14 lbl" style="--b:204;left:174px">Grey</div>
-  <div class="t s14 b6 end" style="--b:204;left:304px">82%</div>
-  <div class="bar" style="left:174px;top:210px"><i style="width:82%;background:#FFB020"></i></div>
+  <div class="div" style="left:174px;top:148px;width:130px"></div>
+  <div class="t s40 b7 mid" style="--b:192;left:239px">0<span class="unit b7" style="margin-left:4px">W</span></div>
+  <div class="div" style="left:174px;top:207px;width:130px"></div>
+  <div class="t s14 lbl" style="--b:225;left:174px">Status</div>
+  <div class="t s14 b6 end" style="--b:225;left:304px">Off</div>
 </div></div>
-<figcaption>2. Low battery (SOC &lt; 40 % → amber), discharging in kW, grey water &gt; 75 % → amber</figcaption>
+<figcaption>2. Low battery (SOC &lt; 40 % → amber), discharging in kW, no solar power</figcaption>
 </figure>
 
 <!-- ===================== 3. No data ===================== -->
@@ -199,7 +198,7 @@ battery monitoring off.</p>
   <div class="t s14 b6 end" style="--b:225;left:148px">--<span class="lbl" style="margin-left:2px">V</span></div>
 
   <!-- Solar card -->
-  <div class="card" style="left:164px;top:6px;width:150px;height:112px"></div>
+  <div class="card" style="left:164px;top:6px;width:150px;height:228px"></div>
   <svg class="a" style="left:172px;top:12px" width="16" height="16" viewBox="172 12 16 16" aria-hidden="true">
     <g stroke="#FFC940" stroke-width="1.5" stroke-linecap="round">
       <circle cx="180" cy="19.5" r="3.5" fill="#FFC940"/>
@@ -210,24 +209,24 @@ battery monitoring off.</p>
     </g>
   </svg>
   <div class="t title" style="--b:24;left:194px">SOLAR</div>
-  <div class="div" style="left:174px;top:32px;width:130px"></div>
-  <div class="t s40 b7 mid" style="--b:76;left:239px">--<span class="unit b7" style="margin-left:4px">W</span></div>
-  <div class="div" style="left:174px;top:91px;width:130px"></div>
-  <div class="t s14 lbl" style="--b:109;left:174px">Status</div>
-  <div class="t s14 b6 end" style="--b:109;left:304px">--</div>
-
-  <!-- Water card -->
-  <div class="card" style="left:164px;top:124px;width:150px;height:110px"></div>
-  <svg class="a" style="left:174px;top:128px" width="12" height="16" viewBox="174 128 12 16" aria-hidden="true">
-    <path d="M180 129 C180 129 175 135 175 138.5 A5 5 0 0 0 185 138.5 C185 135 180 129 180 129 Z" fill="#3B9EFF"/>
+  <svg class="a" style="left:189px;top:40px" width="100" height="100" viewBox="189 40 100 100" aria-hidden="true">
+    <circle cx="239" cy="90" r="22" fill="#2A323C"/>
+    <g stroke="#2A323C" stroke-width="6" stroke-linecap="round">
+      <line x1="272.0" y1="90.0" x2="282.0" y2="90.0"/>
+      <line x1="262.3" y1="113.3" x2="269.4" y2="120.4"/>
+      <line x1="239.0" y1="123.0" x2="239.0" y2="133.0"/>
+      <line x1="215.7" y1="113.3" x2="208.6" y2="120.4"/>
+      <line x1="206.0" y1="90.0" x2="196.0" y2="90.0"/>
+      <line x1="215.7" y1="66.7" x2="208.6" y2="59.6"/>
+      <line x1="239.0" y1="57.0" x2="239.0" y2="47.0"/>
+      <line x1="262.3" y1="66.7" x2="269.4" y2="59.6"/>
+    </g>
   </svg>
-  <div class="t title" style="--b:142;left:194px">WATER</div>
-  <div class="t s14 lbl" style="--b:166;left:174px">Fresh</div>
-  <div class="t s14 b6 end" style="--b:166;left:304px">--</div>
-  <div class="bar" style="left:174px;top:172px"></div>
-  <div class="t s14 lbl" style="--b:204;left:174px">Grey</div>
-  <div class="t s14 b6 end" style="--b:204;left:304px">--</div>
-  <div class="bar" style="left:174px;top:210px"></div>
+  <div class="div" style="left:174px;top:148px;width:130px"></div>
+  <div class="t s40 b7 mid" style="--b:192;left:239px">--<span class="unit b7" style="margin-left:4px">W</span></div>
+  <div class="div" style="left:174px;top:207px;width:130px"></div>
+  <div class="t s14 lbl" style="--b:225;left:174px">Status</div>
+  <div class="t s14 b6 end" style="--b:225;left:304px">--</div>
 </div></div>
 <figcaption>3. No data – every value shows "--"</figcaption>
 </figure>
@@ -251,7 +250,7 @@ battery monitoring off.</p>
   <div class="t s14 b6 end" style="--b:225;left:148px">--<span class="lbl" style="margin-left:2px">V</span></div>
 
   <!-- Solar card -->
-  <div class="card" style="left:164px;top:6px;width:150px;height:112px"></div>
+  <div class="card" style="left:164px;top:6px;width:150px;height:228px"></div>
   <svg class="a" style="left:172px;top:12px" width="16" height="16" viewBox="172 12 16 16" aria-hidden="true">
     <g stroke="#FFC940" stroke-width="1.5" stroke-linecap="round">
       <circle cx="180" cy="19.5" r="3.5" fill="#FFC940"/>
@@ -262,26 +261,103 @@ battery monitoring off.</p>
     </g>
   </svg>
   <div class="t title" style="--b:24;left:194px">SOLAR</div>
-  <div class="div" style="left:174px;top:32px;width:130px"></div>
-  <div class="t s40 b7 mid" style="--b:76;left:239px">186<span class="unit b7" style="margin-left:4px">W</span></div>
-  <div class="div" style="left:174px;top:91px;width:130px"></div>
-  <div class="t s14 lbl" style="--b:109;left:174px">Status</div>
-  <div class="t s14 b6 end" style="--b:109;left:304px">Bulk</div>
-
-  <!-- Water card -->
-  <div class="card" style="left:164px;top:124px;width:150px;height:110px"></div>
-  <svg class="a" style="left:174px;top:128px" width="12" height="16" viewBox="174 128 12 16" aria-hidden="true">
-    <path d="M180 129 C180 129 175 135 175 138.5 A5 5 0 0 0 185 138.5 C185 135 180 129 180 129 Z" fill="#3B9EFF"/>
+  <svg class="a" style="left:189px;top:40px" width="100" height="100" viewBox="189 40 100 100" aria-hidden="true">
+    <circle cx="239" cy="90" r="22" fill="#BE9B3F"/>
+    <g stroke="#BE9B3F" stroke-width="6" stroke-linecap="round">
+      <line x1="272.0" y1="90.0" x2="282.0" y2="90.0"/>
+      <line x1="262.3" y1="113.3" x2="269.4" y2="120.4"/>
+      <line x1="239.0" y1="123.0" x2="239.0" y2="133.0"/>
+      <line x1="215.7" y1="113.3" x2="208.6" y2="120.4"/>
+      <line x1="206.0" y1="90.0" x2="196.0" y2="90.0"/>
+      <line x1="215.7" y1="66.7" x2="208.6" y2="59.6"/>
+      <line x1="239.0" y1="57.0" x2="239.0" y2="47.0"/>
+      <line x1="262.3" y1="66.7" x2="269.4" y2="59.6"/>
+    </g>
   </svg>
-  <div class="t title" style="--b:142;left:194px">WATER</div>
-  <div class="t s14 lbl" style="--b:166;left:174px">Fresh</div>
-  <div class="t s14 b6 end" style="--b:166;left:304px">65%</div>
-  <div class="bar" style="left:174px;top:172px"><i style="width:65%;background:#3B9EFF"></i></div>
-  <div class="t s14 lbl" style="--b:204;left:174px">Grey</div>
-  <div class="t s14 b6 end" style="--b:204;left:304px">40%</div>
-  <div class="bar" style="left:174px;top:210px"><i style="width:40%;background:#B39B77"></i></div>
+  <div class="div" style="left:174px;top:148px;width:130px"></div>
+  <div class="t s40 b7 mid" style="--b:192;left:239px">186<span class="unit b7" style="margin-left:4px">W</span></div>
+  <div class="div" style="left:174px;top:207px;width:130px"></div>
+  <div class="t s14 lbl" style="--b:225;left:174px">Status</div>
+  <div class="t s14 b6 end" style="--b:225;left:304px">Boost</div>
 </div></div>
-<figcaption>4. Battery monitoring off – solar and water are shown as usual</figcaption>
+<figcaption>4. Battery monitoring off – solar is shown as usual</figcaption>
+</figure>
+
+<!-- ===================== Sun brightness ===================== -->
+<figure>
+<div class="zoom"><div class="screen" style="height:130px;width:500px;background:#1B2128">
+  <svg class="a" style="left:0px;top:4px" width="100" height="100" viewBox="189 40 100 100" aria-hidden="true">
+    <circle cx="239" cy="90" r="22" fill="#2A323C"/>
+    <g stroke="#2A323C" stroke-width="6" stroke-linecap="round">
+      <line x1="272.0" y1="90.0" x2="282.0" y2="90.0"/>
+      <line x1="262.3" y1="113.3" x2="269.4" y2="120.4"/>
+      <line x1="239.0" y1="123.0" x2="239.0" y2="133.0"/>
+      <line x1="215.7" y1="113.3" x2="208.6" y2="120.4"/>
+      <line x1="206.0" y1="90.0" x2="196.0" y2="90.0"/>
+      <line x1="215.7" y1="66.7" x2="208.6" y2="59.6"/>
+      <line x1="239.0" y1="57.0" x2="239.0" y2="47.0"/>
+      <line x1="262.3" y1="66.7" x2="269.4" y2="59.6"/>
+    </g>
+  </svg>
+  <div class="t s14 b6 mid" style="--b:120;left:50px">0 W</div>
+  <svg class="a" style="left:100px;top:4px" width="100" height="100" viewBox="189 40 100 100" aria-hidden="true">
+    <circle cx="239" cy="90" r="22" fill="#5A543D"/>
+    <g stroke="#5A543D" stroke-width="6" stroke-linecap="round">
+      <line x1="272.0" y1="90.0" x2="282.0" y2="90.0"/>
+      <line x1="262.3" y1="113.3" x2="269.4" y2="120.4"/>
+      <line x1="239.0" y1="123.0" x2="239.0" y2="133.0"/>
+      <line x1="215.7" y1="113.3" x2="208.6" y2="120.4"/>
+      <line x1="206.0" y1="90.0" x2="196.0" y2="90.0"/>
+      <line x1="215.7" y1="66.7" x2="208.6" y2="59.6"/>
+      <line x1="239.0" y1="57.0" x2="239.0" y2="47.0"/>
+      <line x1="262.3" y1="66.7" x2="269.4" y2="59.6"/>
+    </g>
+  </svg>
+  <div class="t s14 b6 mid" style="--b:120;left:150px">10 W</div>
+  <svg class="a" style="left:200px;top:4px" width="100" height="100" viewBox="189 40 100 100" aria-hidden="true">
+    <circle cx="239" cy="90" r="22" fill="#8D783E"/>
+    <g stroke="#8D783E" stroke-width="6" stroke-linecap="round">
+      <line x1="272.0" y1="90.0" x2="282.0" y2="90.0"/>
+      <line x1="262.3" y1="113.3" x2="269.4" y2="120.4"/>
+      <line x1="239.0" y1="123.0" x2="239.0" y2="133.0"/>
+      <line x1="215.7" y1="113.3" x2="208.6" y2="120.4"/>
+      <line x1="206.0" y1="90.0" x2="196.0" y2="90.0"/>
+      <line x1="215.7" y1="66.7" x2="208.6" y2="59.6"/>
+      <line x1="239.0" y1="57.0" x2="239.0" y2="47.0"/>
+      <line x1="262.3" y1="66.7" x2="269.4" y2="59.6"/>
+    </g>
+  </svg>
+  <div class="t s14 b6 mid" style="--b:120;left:250px">100 W</div>
+  <svg class="a" style="left:300px;top:4px" width="100" height="100" viewBox="189 40 100 100" aria-hidden="true">
+    <circle cx="239" cy="90" r="22" fill="#C6A13F"/>
+    <g stroke="#C6A13F" stroke-width="6" stroke-linecap="round">
+      <line x1="272.0" y1="90.0" x2="282.0" y2="90.0"/>
+      <line x1="262.3" y1="113.3" x2="269.4" y2="120.4"/>
+      <line x1="239.0" y1="123.0" x2="239.0" y2="133.0"/>
+      <line x1="215.7" y1="113.3" x2="208.6" y2="120.4"/>
+      <line x1="206.0" y1="90.0" x2="196.0" y2="90.0"/>
+      <line x1="215.7" y1="66.7" x2="208.6" y2="59.6"/>
+      <line x1="239.0" y1="57.0" x2="239.0" y2="47.0"/>
+      <line x1="262.3" y1="66.7" x2="269.4" y2="59.6"/>
+    </g>
+  </svg>
+  <div class="t s14 b6 mid" style="--b:120;left:350px">200 W</div>
+  <svg class="a" style="left:400px;top:4px" width="100" height="100" viewBox="189 40 100 100" aria-hidden="true">
+    <circle cx="239" cy="90" r="22" fill="#FFC940"/>
+    <g stroke="#FFC940" stroke-width="6" stroke-linecap="round">
+      <line x1="272.0" y1="90.0" x2="282.0" y2="90.0"/>
+      <line x1="262.3" y1="113.3" x2="269.4" y2="120.4"/>
+      <line x1="239.0" y1="123.0" x2="239.0" y2="133.0"/>
+      <line x1="215.7" y1="113.3" x2="208.6" y2="120.4"/>
+      <line x1="206.0" y1="90.0" x2="196.0" y2="90.0"/>
+      <line x1="215.7" y1="66.7" x2="208.6" y2="59.6"/>
+      <line x1="239.0" y1="57.0" x2="239.0" y2="47.0"/>
+      <line x1="262.3" y1="66.7" x2="269.4" y2="59.6"/>
+    </g>
+  </svg>
+  <div class="t s14 b6 mid" style="--b:120;left:450px">300 W</div>
+</div></div>
+<figcaption>5. Brightness of the large sun at 0, 10, 100, 200 and 300 W</figcaption>
 </figure>
 
 </div>
