@@ -23,6 +23,11 @@ Colours: green while charging, amber while discharging. The cell voltage
 difference turns amber from 0.050 V and red from 0.100 V; the lowest cell then
 takes the same colour.
 
+**Screen timeout:** the screen turns off after 30 minutes without a touch
+(`kScreenTimeoutMs` in [main/display.cpp](main/display.cpp)). Touch it anywhere to
+turn it on again; that touch doesn't press anything. Monitoring continues while the
+screen is off.
+
 ## Battery monitoring (JK BMS)
 
 The JK BMS client ([components/jk_bms](components/jk_bms)) connects over
@@ -150,7 +155,7 @@ main/
   ui_bms_select.cpp/.hpp  BMS selection screen
   ui_common.cpp/.hpp      palette, fonts and widget helpers
   bms_settings.cpp/.hpp   BMS selection and monitoring on/off in NVS
-  display.cpp/.hpp        backlight, ILI9341 (SPI2), FT6336 touch (I2C0), LVGL port
+  display.cpp/.hpp        backlight, ILI9341 (SPI2), FT6336 touch (I2C0), LVGL port, screen timeout
   lvgl_lock.hpp           RAII guard for the LVGL port lock
   lvgl_mem.cpp            LVGL allocator: LVGL's heap in PSRAM
   board.hpp               board pins, panel and touch settings

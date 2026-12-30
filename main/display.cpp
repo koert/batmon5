@@ -1,5 +1,6 @@
 #include "display.hpp"
 #include "board.hpp"
+#include "lvgl_lock.hpp"
 
 #include <cstdint>
 
@@ -24,6 +25,14 @@ constexpr int kVRes = board::kLcdLandscape ? board::kLcdNativeHRes : board::kLcd
 
 /* LVGL draw buffer: 1/10 of the screen, double-buffered in DMA-capable RAM. */
 constexpr int kDrawBufLines = 24;
+
+/* Screen timeout: the backlight goes off after this long without a touch. */
+constexpr uint32_t kScreenTimeoutMs = 30 * 60 * 1000;
+constexpr uint32_t kTimeoutCheckMs = 1000;
+
+/* Only used in the LVGL task once the timeout is running. */
+bool screen_off = false;
+lv_indev_read_cb_t port_touch_read = nullptr;
 
 /* Linear map from touch to screen coordinate through the two reference points. */
 int32_t calibrate(int32_t raw, const board::TouchAxisCal &cal, int32_t size)
@@ -135,6 +144,41 @@ esp_err_t touch_init(esp_lcd_touch_handle_t *out_touch)
     return esp_lcd_touch_new_i2c_ft5x06(tp_io, &tp_cfg, out_touch);
 }
 
+void timeout_check(lv_timer_t *timer)
+{
+    auto *disp = static_cast<lv_display_t *>(lv_timer_get_user_data(timer));
+    if (!screen_off && lv_display_get_inactive_time(disp) >= kScreenTimeoutMs) {
+        screen_off = true;
+        gpio_set_level(board::kLcdPinBl, 0);
+        ESP_LOGI(TAG, "screen off");
+    }
+}
+
+/* Touch read callback: a touch while the screen is off only turns it on. LVGL ignores
+ * that touch until it is released, so it doesn't press anything on the dark screen. */
+void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
+{
+    port_touch_read(indev, data);
+    if (screen_off && data->state == LV_INDEV_STATE_PRESSED) {
+        screen_off = false;
+        gpio_set_level(board::kLcdPinBl, 1);
+        ESP_LOGI(TAG, "screen on");
+        lv_indev_wait_release(indev);
+        /* The touch is interrupt-driven; LVGL polls for the release only after a press it
+         * handles. This one is ignored, so start the polling here (LVGL stops it on release). */
+        lv_timer_resume(lv_indev_get_read_timer(indev));
+    }
+}
+
+/* Needs a working touch controller: without it the screen could not be turned on again. */
+void timeout_init(lv_display_t *disp, lv_indev_t *indev)
+{
+    LvglLock lock;
+    port_touch_read = lv_indev_get_read_cb(indev);
+    lv_indev_set_read_cb(indev, touch_read);
+    lv_timer_create(timeout_check, kTimeoutCheckMs, disp);
+}
+
 }  // namespace
 
 esp_err_t init(lv_display_t **out_disp)
@@ -171,7 +215,9 @@ esp_err_t init(lv_display_t **out_disp)
         lvgl_port_touch_cfg_t touch_cfg = {};
         touch_cfg.disp = disp;
         touch_cfg.handle = touch;
-        if (!lvgl_port_add_touch(&touch_cfg)) {
+        if (lv_indev_t *indev = lvgl_port_add_touch(&touch_cfg)) {
+            timeout_init(disp, indev);
+        } else {
             ESP_LOGW(TAG, "lvgl add touch failed");
         }
     } else {
