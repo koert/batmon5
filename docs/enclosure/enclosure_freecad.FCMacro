@@ -1,0 +1,431 @@
+# ES3C28P Battery Monitor Enclosure - FreeCAD Macro (PartDesign)
+# Parametric enclosure for lcdwiki ES3C28P board
+# Run: Macro → Macros → Execute (or FreeCADCmd)
+
+import FreeCAD as App
+import Part
+import Sketcher
+from FreeCAD import Vector
+
+# ============================================================================
+# PARAMETERS - Adjust these to match your board measurements
+# ============================================================================
+
+PARAMS = {
+    # Board Dimensions (MEASURE YOUR BOARD!)
+    "board_width": 90.0,
+    "board_height": 55.0,
+    "board_thickness": 1.6,
+
+    # Display Cutout
+    "display_width": 70.0,
+    "display_height": 50.0,
+    "display_corner_radius": 2.0,
+
+    # Enclosure Walls
+    "wall_thickness": 3.0,
+    "bottom_thickness": 2.5,
+    "top_thickness": 2.5,
+    "corner_radius": 4.0,
+    "inner_corner_radius": 2.0,
+
+    # Mounting
+    "screw_diameter": 3.2,
+    "screw_head_diameter": 6.0,
+    "screw_head_depth": 2.5,
+    "mounting_hole_offset": 5.0,
+
+    # USB-C Cutout
+    "usb_width": 12.0,
+    "usb_height": 7.5,
+    "usb_depth": 8.0,
+    "usb_from_bottom": 2.0,
+
+    # microSD Cutout
+    "sd_width": 25.0,
+    "sd_height": 4.0,
+    "sd_depth": 8.0,
+    "sd_from_bottom": 2.0,
+
+    # Expansion Header
+    "exp_width": 10.0,
+    "exp_height": 6.0,
+    "exp_depth": 8.0,
+    "exp_from_bottom": 2.0,
+
+    # I2C Header
+    "i2c_width": 10.0,
+    "i2c_height": 6.0,
+    "i2c_depth": 8.0,
+    "i2c_from_bottom": 2.0,
+
+    # Boot Button
+    "btn_diameter": 6.0,
+    "btn_depth": 4.0,
+    "btn_from_edge": 3.0,
+
+    # LED Window
+    "led_diameter": 4.0,
+    "led_window_depth": 1.5,
+
+    # Ventilation
+    "vent_hole_diameter": 2.5,
+    "vent_hole_spacing": 5.0,
+    "vent_rows": 3,
+    "vent_cols": 6,
+
+    # Lid
+    "lid_overlap": 1.5,
+    "lid_screw_count": 4,
+    "lid_screw_from_corner": 8.0,
+
+    # Text
+    "show_text": True,
+    "text_string": "batmon5",
+    "text_size": 3.5,
+    "text_depth": 0.6,
+}
+
+# Derived
+P = PARAMS
+P["inner_width"] = P["board_width"] + 2 * P["wall_thickness"]
+P["inner_height"] = P["board_height"] + 2 * P["wall_thickness"]
+P["inner_depth"] = P["board_thickness"] + 1.0
+P["outer_width"] = P["inner_width"] + 2 * P["wall_thickness"]
+P["outer_height"] = P["inner_height"] + 2 * P["wall_thickness"]
+P["outer_depth"] = P["bottom_thickness"] + P["inner_depth"] + P["top_thickness"]
+P["mount_x"] = (P["board_width"] / 2) - P["mounting_hole_offset"]
+P["mount_y"] = (P["board_height"] / 2) - P["mounting_hole_offset"]
+
+# ============================================================================
+# HELPER: Add fully constrained rounded rectangle sketch to Body
+# ============================================================================
+
+def add_rounded_rect(body, name, w, h, r, z=0, x_off=0, y_off=0, support=None):
+    """Add a fully constrained rounded rectangle sketch to a PartDesign Body"""
+    sketch = body.newObject('Sketcher::SketchObject', name)
+    if support:
+        sketch.AttachmentOffset = App.Placement(App.Vector(x_off, y_off, z), App.Rotation())
+        sketch.MapMode = "FlatFace"
+        sketch.Support = support
+    else:
+        sketch.AttachmentOffset = App.Placement(App.Vector(x_off, y_off, z), App.Rotation())
+        sketch.MapMode = "Deactivated"
+
+    x0, y0 = -w/2, -h/2
+
+    # Geometry
+    l1 = sketch.addGeometry(Part.LineSegment(Vector(x0 + r, y0), Vector(x0 + w - r, y0)))
+    a1 = sketch.addGeometry(Part.ArcOfCircle(Part.Circle(Vector(x0 + w - r, y0 + r), Vector(0,0,1), r), 0, 90))
+    l2 = sketch.addGeometry(Part.LineSegment(Vector(x0 + w, y0 + r), Vector(x0 + w, y0 + h - r)))
+    a2 = sketch.addGeometry(Part.ArcOfCircle(Part.Circle(Vector(x0 + w - r, y0 + h - r), Vector(0,0,1), r), 90, 180))
+    l3 = sketch.addGeometry(Part.LineSegment(Vector(x0 + w - r, y0 + h), Vector(x0 + r, y0 + h)))
+    a3 = sketch.addGeometry(Part.ArcOfCircle(Part.Circle(Vector(x0 + r, y0 + h - r), Vector(0,0,1), r), 180, 270))
+    l4 = sketch.addGeometry(Part.LineSegment(Vector(x0, y0 + h - r), Vector(x0, y0 + r)))
+    a4 = sketch.addGeometry(Part.ArcOfCircle(Part.Circle(Vector(x0 + r, y0 + r), Vector(0,0,1), r), 270, 360))
+
+    # Coincident constraints (close the loop)
+    for (g1, p1, g2, p2) in [(l1,2,a1,1), (a1,2,l2,1), (l2,2,a2,1), (a2,2,l3,1),
+                              (l3,2,a3,1), (a3,2,l4,1), (l4,2,a4,1), (a4,2,l1,1)]:
+        sketch.addConstraint(Sketcher.Constraint('Coincident', g1, p1, g2, p2))
+
+    # Tangent constraints
+    for (g1, g2) in [(l1,a1), (a1,l2), (l2,a2), (a2,l3), (l3,a3), (a3,l4), (l4,a4), (a4,l1)]:
+        sketch.addConstraint(Sketcher.Constraint('Tangent', g1, g2))
+
+    # Horizontal/Vertical
+    sketch.addConstraint(Sketcher.Constraint('Horizontal', l1))
+    sketch.addConstraint(Sketcher.Constraint('Vertical', l2))
+    sketch.addConstraint(Sketcher.Constraint('Horizontal', l3))
+    sketch.addConstraint(Sketcher.Constraint('Vertical', l4))
+
+    # Radius
+    for a in [a1, a2, a3, a4]:
+        sketch.addConstraint(Sketcher.Constraint('Radius', a, r))
+    sketch.addConstraint(Sketcher.Constraint('Equal', a1, a2))
+    sketch.addConstraint(Sketcher.Constraint('Equal', a2, a3))
+    sketch.addConstraint(Sketcher.Constraint('Equal', a3, a4))
+
+    # Center at origin via distance constraints
+    sketch.addConstraint(Sketcher.Constraint('DistanceX', l1, 1, -1, w/2))
+    sketch.addConstraint(Sketcher.Constraint('DistanceX', l1, 2, -1, w/2))
+    sketch.addConstraint(Sketcher.Constraint('DistanceY', l2, 1, -1, h/2))
+    sketch.addConstraint(Sketcher.Constraint('DistanceY', l2, 2, -1, h/2))
+
+    return sketch
+
+def add_circle(body, name, x, y, z, dia, support=None):
+    """Add a circle sketch for holes"""
+    sketch = body.newObject('Sketcher::SketchObject', name)
+    if support:
+        sketch.AttachmentOffset = App.Placement(App.Vector(x, y, z), App.Rotation())
+        sketch.MapMode = "FlatFace"
+        sketch.Support = support
+    else:
+        sketch.AttachmentOffset = App.Placement(App.Vector(x, y, z), App.Rotation())
+        sketch.MapMode = "Deactivated"
+    sketch.addGeometry(Part.Circle(App.Vector(0, 0), dia/2))
+    sketch.addConstraint(Sketcher.Constraint('Radius', 0, dia/2))
+    return sketch
+
+# ============================================================================
+# CREATE BASE BODY
+# ============================================================================
+
+def create_base(doc, params):
+    P = params
+    body = doc.addObject('PartDesign::Body', 'Base')
+
+    # --- BaseFeature: Outer shell on XY plane ---
+    base_sketch = add_rounded_rect(body, 'BaseOuterSketch',
+                                    P["outer_width"], P["outer_height"], P["corner_radius"])
+
+    base_pad = body.newObject('PartDesign::Pad', 'BasePad')
+    base_pad.Profile = base_sketch
+    base_pad.Length = P["bottom_thickness"] + P["inner_depth"]
+    base_pad.Type = 0
+    base_pad.Reversed = False
+
+    # Top face reference for subsequent sketches
+    # Face6 is typically the top face of a pad (Face1-4 sides, Face5 bottom, Face6 top)
+    top_face = (base_pad, ["Face6"])
+
+    # --- Inner cavity (Pocket) ---
+    inner_sketch = add_rounded_rect(body, 'InnerSketch',
+                                     P["board_width"] + 1.0, P["board_height"] + 1.0,
+                                     P["inner_corner_radius"],
+                                     z=P["bottom_thickness"], support=top_face)
+
+    inner_pocket = body.newObject('PartDesign::Pocket', 'InnerPocket')
+    inner_pocket.Profile = inner_sketch
+    inner_pocket.Length = P["inner_depth"] + 1
+    inner_pocket.Type = 0
+    inner_pocket.Reversed = True
+
+    # --- Mounting holes (4 corners) ---
+    for i, (mx, my) in enumerate([(-P["mount_x"], -P["mount_y"]), (P["mount_x"], -P["mount_y"]),
+                                   (-P["mount_x"], P["mount_y"]), (P["mount_x"], P["mount_y"])]):
+        # Clearance hole
+        h_sketch = add_circle(body, f'MountHole_{i}', mx, my, P["bottom_thickness"],
+                               P["screw_diameter"], support=top_face)
+        h_pocket = body.newObject('PartDesign::Pocket', f'MountHolePocket_{i}')
+        h_pocket.Profile = h_sketch
+        h_pocket.Length = P["screw_head_depth"]
+        h_pocket.Type = 0
+        h_pocket.Reversed = True
+
+        # Countersink
+        cs_sketch = add_circle(body, f'Countersink_{i}', mx, my, P["bottom_thickness"],
+                                P["screw_head_diameter"], support=top_face)
+        cs_pocket = body.newObject('PartDesign::Pocket', f'CountersinkPocket_{i}')
+        cs_pocket.Profile = cs_sketch
+        cs_pocket.Length = P["screw_head_depth"]
+        cs_pocket.Type = 0
+        cs_pocket.Reversed = True
+
+    # --- USB-C cutout ---
+    usb_y = -P["inner_height"]/2 + P["wall_thickness"] + P["usb_from_bottom"] + P["usb_height"]/2
+    usb_sketch = add_rounded_rect(body, 'USBSketch',
+                                   P["usb_width"], P["usb_height"], 1.0,
+                                   z=P["bottom_thickness"], y_off=usb_y, support=top_face)
+    usb_pocket = body.newObject('PartDesign::Pocket', 'USBPocket')
+    usb_pocket.Profile = usb_sketch
+    usb_pocket.Length = P["usb_depth"] + P["wall_thickness"]
+    usb_pocket.Type = 0
+    usb_pocket.Reversed = True
+
+    # --- microSD cutout ---
+    sd_x = -P["inner_width"]/2 + P["wall_thickness"] + P["sd_width"]/2 + 3
+    sd_y = -P["inner_height"]/2 + P["wall_thickness"] + P["sd_from_bottom"] + P["sd_height"]/2
+    sd_sketch = add_rounded_rect(body, 'SDSketch',
+                                  P["sd_width"], P["sd_height"], 0.5,
+                                  z=P["bottom_thickness"], x_off=sd_x, y_off=sd_y, support=top_face)
+    sd_pocket = body.newObject('PartDesign::Pocket', 'SDPocket')
+    sd_pocket.Profile = sd_sketch
+    sd_pocket.Length = P["sd_depth"] + P["wall_thickness"]
+    sd_pocket.Type = 0
+    sd_pocket.Reversed = True
+
+    # --- Expansion header ---
+    exp_x = P["inner_width"]/2 - P["wall_thickness"] - P["exp_width"]/2 - 3
+    exp_y = -P["inner_height"]/2 + P["wall_thickness"] + P["exp_from_bottom"] + P["exp_height"]/2
+    exp_sketch = add_rounded_rect(body, 'ExpSketch',
+                                   P["exp_width"], P["exp_height"], 0.5,
+                                   z=P["bottom_thickness"], x_off=exp_x, y_off=exp_y, support=top_face)
+    exp_pocket = body.newObject('PartDesign::Pocket', 'ExpPocket')
+    exp_pocket.Profile = exp_sketch
+    exp_pocket.Length = P["exp_depth"] + P["wall_thickness"]
+    exp_pocket.Type = 0
+    exp_pocket.Reversed = True
+
+    # --- I2C header ---
+    i2c_x = -P["inner_width"]/2 + P["wall_thickness"] + P["i2c_width"]/2
+    i2c_y = -P["inner_height"]/2 + P["wall_thickness"] + P["i2c_from_bottom"] + P["i2c_height"]/2
+    i2c_sketch = add_rounded_rect(body, 'I2CSketch',
+                                   P["i2c_width"], P["i2c_height"], 0.5,
+                                   z=P["bottom_thickness"], x_off=i2c_x, y_off=i2c_y, support=top_face)
+    i2c_pocket = body.newObject('PartDesign::Pocket', 'I2CPocket')
+    i2c_pocket.Profile = i2c_sketch
+    i2c_pocket.Length = P["i2c_depth"] + P["wall_thickness"]
+    i2c_pocket.Type = 0
+    i2c_pocket.Reversed = True
+
+    # --- Boot button ---
+    btn_x = -P["inner_width"]/2 + P["wall_thickness"] + P["btn_from_edge"]
+    btn_y = P["inner_height"]/2 - P["wall_thickness"] - P["btn_from_edge"]
+    btn_sketch = add_circle(body, 'BtnSketch', btn_x, btn_y, P["bottom_thickness"],
+                             P["btn_diameter"], support=top_face)
+    btn_pocket = body.newObject('PartDesign::Pocket', 'BtnPocket')
+    btn_pocket.Profile = btn_sketch
+    btn_pocket.Length = P["btn_depth"] + P["wall_thickness"]
+    btn_pocket.Type = 0
+    btn_pocket.Reversed = True
+
+    # --- LED window (on front face) ---
+    # Front face is typically Face2 or Face4 depending on orientation
+    # Use a simple approach: create on XY plane at correct Z and position
+    led_x = P["inner_width"]/2 - P["wall_thickness"] - 5
+    led_y = P["inner_height"]/2 - P["wall_thickness"] - 5
+    led_z = P["bottom_thickness"] + P["inner_depth"] - P["led_window_depth"]
+    led_sketch = add_circle(body, 'LEDSketch', led_x, led_y, led_z,
+                             P["led_diameter"])
+    led_pocket = body.newObject('PartDesign::Pocket', 'LEDPocket')
+    led_pocket.Profile = led_sketch
+    led_pocket.Length = P["led_window_depth"]
+    led_pocket.Type = 0
+    led_pocket.Reversed = True
+
+    return body
+
+# ============================================================================
+# CREATE LID BODY
+# ============================================================================
+
+def create_lid(doc, params):
+    P = params
+    body = doc.addObject('PartDesign::Body', 'Lid')
+
+    lid_w = P["outer_width"] - 2 * P["lid_overlap"]
+    lid_h = P["outer_height"] - 2 * P["lid_overlap"]
+    lid_z = P["outer_depth"] - P["top_thickness"]
+
+    # --- BaseFeature: Outer shell ---
+    base_sketch = add_rounded_rect(body, 'LidOuterSketch',
+                                    lid_w, lid_h, P["corner_radius"],
+                                    z=lid_z)
+
+    base_pad = body.newObject('PartDesign::Pad', 'LidPad')
+    base_pad.Profile = base_sketch
+    base_pad.Length = P["top_thickness"]
+    base_pad.Type = 0
+
+    top_face = (base_pad, ["Face6"])
+
+    # --- Inner recess ---
+    inner_sketch = add_rounded_rect(body, 'LidInnerSketch',
+                                     lid_w - 2 * P["wall_thickness"],
+                                     lid_h - 2 * P["wall_thickness"],
+                                     P["inner_corner_radius"],
+                                     z=lid_z, support=top_face)
+
+    inner_pocket = body.newObject('PartDesign::Pocket', 'LidInnerPocket')
+    inner_pocket.Profile = inner_sketch
+    inner_pocket.Length = P["top_thickness"] - 0.5
+    inner_pocket.Type = 0
+    inner_pocket.Reversed = True
+
+    # --- Lid screw holes ---
+    if P["lid_screw_count"] == 4:
+        sx = lid_w/2 - P["wall_thickness"] - P["lid_screw_from_corner"]
+        sy = lid_h/2 - P["wall_thickness"] - P["lid_screw_from_corner"]
+        positions = [(-sx, -sy), (sx, -sy), (-sx, sy), (sx, sy)]
+    else:
+        sx = 0
+        sy = lid_h/2 - P["wall_thickness"] - P["lid_screw_from_corner"]
+        positions = [(sx, -sy), (sx, sy)]
+
+    for i, (mx, my) in enumerate(positions):
+        # Through hole
+        h_sketch = add_circle(body, f'LidScrew_{i}', mx, my, lid_z,
+                               P["screw_diameter"], support=top_face)
+        h_pocket = body.newObject('PartDesign::Pocket', f'LidScrewPocket_{i}')
+        h_pocket.Profile = h_sketch
+        h_pocket.Length = P["top_thickness"] - 0.5
+        h_pocket.Type = 0
+        h_pocket.Reversed = True
+
+        # Countersink from top
+        cs_sketch = add_circle(body, f'LidCountersink_{i}', mx, my, lid_z + P["top_thickness"],
+                                P["screw_head_diameter"], support=top_face)
+        cs_pocket = body.newObject('PartDesign::Pocket', f'LidCountersinkPocket_{i}')
+        cs_pocket.Profile = cs_sketch
+        cs_pocket.Length = -P["screw_head_depth"]  # Negative = upward
+        cs_pocket.Type = 0
+        cs_pocket.Reversed = False
+
+    return body
+
+# ============================================================================
+# VENT HOLES (Part boolean on final shape)
+# ============================================================================
+
+def make_vent_holes(shape, params):
+    spacing = params["vent_hole_spacing"]
+    rows = params["vent_rows"]
+    cols = params["vent_cols"]
+    d = params["vent_hole_diameter"]
+    bottom = params["bottom_thickness"]
+
+    start_x = -(cols - 1) * spacing / 2
+    start_y = -(rows - 1) * spacing / 2
+
+    for ix in range(cols):
+        for iy in range(rows):
+            x = start_x + ix * spacing
+            y = start_y + iy * spacing
+            hole = Part.makeCylinder(d/2, bottom, Vector(x, y, 0))
+            shape = shape.cut(hole)
+    return shape
+
+# ============================================================================
+# MAIN
+# ============================================================================
+
+def main():
+    doc = App.newDocument("ES3C28P_Enclosure")
+
+    print("Creating Base...")
+    base_body = create_base(doc, PARAMS)
+
+    print("Creating Lid...")
+    lid_body = create_lid(doc, PARAMS)
+
+    doc.recompute()
+
+    # Export
+    import Mesh
+    import MeshPart
+
+    print("Exporting...")
+    base_shape = base_body.Shape
+    lid_shape = lid_body.Shape
+
+    # Add vent holes to base
+    base_shape = make_vent_holes(base_shape, PARAMS)
+
+    base_mesh = MeshPart.meshFromShape(Shape=base_shape, LinearDeflection=0.1, AngularDeflection=0.5)
+    lid_mesh = MeshPart.meshFromShape(Shape=lid_shape, LinearDeflection=0.1, AngularDeflection=0.5)
+
+    base_mesh.write("base.stl")
+    lid_mesh.write("lid.stl")
+    base_shape.exportStep("base.step")
+    lid_shape.exportStep("lid.step")
+
+    print("Done! Files: base.stl, lid.stl, base.step, lid.step")
+    print(f"Document: {doc.Name}")
+
+    if hasattr(App, 'Gui') and App.Gui:
+        App.Gui.SendMsgToActiveView("ViewFit")
+
+if __name__ == "__main__":
+    main()
