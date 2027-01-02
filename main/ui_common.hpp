@@ -2,7 +2,7 @@
 
 /*
  * Palette, fonts and widget helpers shared by the screens.
- * Design: docs/ui/overview.svg and docs/ui/battery-detail.html.
+ * Design: docs/ui/overview.svg, battery-detail.html and solar-detail.html.
  * All functions must be called with the LVGL lock held (or from an LVGL event).
  */
 #include <cstdint>
@@ -77,6 +77,7 @@ public:
                 const lv_font_t *unit_font = font::kSmall);
     /** Set the text and colour; the unit is hidden when the value is "--". */
     void set(const char *value, uint32_t color = color::kValue);
+    void set_unit(const char *unit);
     lv_obj_t *obj() const { return box_; }
 
 private:

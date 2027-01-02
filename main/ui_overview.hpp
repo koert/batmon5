@@ -21,8 +21,10 @@ public:
     /**
      * Build the screen and show it. Call once after display::init().
      * @param on_battery_click called (in the LVGL task) when the battery card is tapped
+     * @param on_solar_click   the same for the solar card
      */
-    void create(std::function<void()> on_battery_click = {});
+    void create(std::function<void()> on_battery_click = {},
+                std::function<void()> on_solar_click = {});
 
     /** The screen object, for lv_screen_load(). */
     lv_obj_t *screen() const { return screen_; }
@@ -73,6 +75,7 @@ private:
 
     lv_obj_t *screen_ = nullptr;
     std::function<void()> on_battery_click_;
+    std::function<void()> on_solar_click_;
     lv_obj_t *soc_arc_ = nullptr;
     lv_obj_t *batt_icon_fill_ = nullptr;
     lv_obj_t *soc_label_ = nullptr;  // "SOC" below the value

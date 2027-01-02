@@ -151,6 +151,11 @@ void ValueUnit::set(const char *value, uint32_t color)
     lv_obj_set_hidden(unit_, std::strcmp(value, "--") == 0);
 }
 
+void ValueUnit::set_unit(const char *unit)
+{
+    lv_label_set_text(unit_, unit);
+}
+
 lv_obj_t *kv_row_create(lv_obj_t *parent, const char *label, ValueUnit &value, const char *unit)
 {
     lv_obj_t *row = box_create(parent, LV_FLEX_FLOW_ROW);

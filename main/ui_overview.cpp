@@ -106,6 +106,23 @@ void divider_create(lv_obj_t *parent, int32_t x, int32_t y, int32_t w)
     rect_create(parent, x, y, w, 1, kColTrack);
 }
 
+/* Transparent touch area over a whole card; lightens the card a little while pressed.
+ * on_click must stay valid as long as the screen exists. */
+void touch_area_create(lv_obj_t *parent, int32_t x, int32_t w, std::function<void()> *on_click)
+{
+    lv_obj_t *touch = rect_create(parent, x, 6, w, 228, kColValue, 8);
+    lv_obj_set_style_bg_opa(touch, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(touch, LV_OPA_10, LV_STATE_PRESSED);
+    lv_obj_set_clickable(touch, true);
+    lv_obj_add_event_cb(
+        touch,
+        [](lv_event_t *e) {
+            auto *fn = static_cast<std::function<void()> *>(lv_event_get_user_data(e));
+            if (*fn) (*fn)();
+        },
+        LV_EVENT_CLICKED, on_click);
+}
+
 struct PowerText {
     std::array<char, 16> value;
     const char *unit;
@@ -292,9 +309,11 @@ void OverviewScreen::create_solar_card(lv_obj_t *scr)
 /* Public API                                                               */
 /* ------------------------------------------------------------------------ */
 
-void OverviewScreen::create(std::function<void()> on_battery_click)
+void OverviewScreen::create(std::function<void()> on_battery_click,
+                            std::function<void()> on_solar_click)
 {
     on_battery_click_ = std::move(on_battery_click);
+    on_solar_click_ = std::move(on_solar_click);
     {
         LvglLock lock;
         lv_obj_t *scr = lv_obj_create(nullptr);
@@ -306,21 +325,9 @@ void OverviewScreen::create(std::function<void()> on_battery_click)
         create_battery_card(scr);
         create_solar_card(scr);
 
-        /* Transparent touch area over the battery card, on top of its labels: opens the
-         * battery list. Lightens the card a little while pressed. */
-        lv_obj_t *touch = rect_create(scr, 6, 6, 152, 228, kColValue, 8);
-        lv_obj_set_style_bg_opa(touch, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_bg_opa(touch, LV_OPA_10, LV_STATE_PRESSED);
-        lv_obj_set_clickable(touch, true);
-        lv_obj_add_event_cb(
-            touch,
-            [](lv_event_t *e) {
-                auto *self = static_cast<OverviewScreen *>(lv_event_get_user_data(e));
-                if (self->on_battery_click_) {
-                    self->on_battery_click_();
-                }
-            },
-            LV_EVENT_CLICKED, this);
+        /* On top of the labels */
+        touch_area_create(scr, 6, 152, &on_battery_click_);   // opens the battery list
+        touch_area_create(scr, 164, 150, &on_solar_click_);   // opens the solar details
 
         lv_screen_load(scr);
     }

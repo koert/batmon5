@@ -1,6 +1,8 @@
 #include "epever_client/epever_client.hpp"
 
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "cJSON.h"
@@ -18,6 +20,10 @@ namespace {
 constexpr const char *TAG = "epever";
 constexpr int64_t kReconnectIntervalUs = 5 * 1000 * 1000;
 constexpr int kHttpTimeoutMs = 3000;
+/* The history has one average per 5 minutes */
+constexpr int64_t kHistoryIntervalUs = 5LL * 60 * 1000 * 1000;
+constexpr int64_t kHistoryRetryUs = 10 * 1000 * 1000;
+constexpr size_t kHistoryResponseSize = 3072;  // 288 values of at most 5 digits and a comma
 
 float number(const cJSON *obj, const char *key)
 {
@@ -175,18 +181,24 @@ void EpeverClient::run()
             xSemaphoreTake(mutex_, portMAX_DELAY);
             status_ = status;
             xSemaphoreGive(mutex_);
+            updateHistory(http);
         } else {
             if (answering) ESP_LOGW(TAG, "No reply from http://%s", CONFIG_EPEVER_HOST);
             answering = false;
             setLink(got_ip_ ? SolarStatus::Link::NoReply : SolarStatus::Link::NoWifi);
         }
-        vTaskDelay(pdMS_TO_TICKS(CONFIG_EPEVER_POLL_INTERVAL_MS));
+        /* setHistoryEnabled() ends the wait */
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(CONFIG_EPEVER_POLL_INTERVAL_MS));
     }
 }
 
-bool EpeverClient::poll(esp_http_client_handle_t http, SolarStatus &status)
+bool EpeverClient::get(esp_http_client_handle_t http, const char *path, char *buf, size_t size,
+                       size_t &len)
 {
-    esp_err_t err = esp_http_client_open(http, 0);
+    char url[96];
+    std::snprintf(url, sizeof(url), "http://%s%s", CONFIG_EPEVER_HOST, path);
+    esp_err_t err = esp_http_client_set_url(http, url);
+    if (err == ESP_OK) err = esp_http_client_open(http, 0);
     if (err != ESP_OK) {
         ESP_LOGD(TAG, "HTTP open: %s", esp_err_to_name(err));
         return false;
@@ -195,19 +207,133 @@ bool EpeverClient::poll(esp_http_client_handle_t http, SolarStatus &status)
     const int64_t content_length = esp_http_client_fetch_headers(http);
     const int code = esp_http_client_get_status_code(http);
     if (content_length < 0 || code != 200) {
-        ESP_LOGW(TAG, "GET /api/status: HTTP %d", code);
+        ESP_LOGW(TAG, "GET %s: HTTP %d", path, code);
     } else {
-        size_t total = 0;
+        len = 0;
         int n = 0;
-        while (total < kResponseSize - 1 &&
-               (n = esp_http_client_read(http, response_ + total, kResponseSize - 1 - total)) > 0) {
-            total += n;
+        while (len < size - 1 && (n = esp_http_client_read(http, buf + len, size - 1 - len)) > 0) {
+            len += n;
         }
-        ok = n >= 0 && total > 0 && parse(response_, total, status);
-        if (!ok) ESP_LOGW(TAG, "GET /api/status: bad reply (%u bytes)", unsigned(total));
+        buf[len] = '\0';
+        ok = n >= 0 && len > 0;
+        if (!ok) ESP_LOGW(TAG, "GET %s: incomplete reply (%u bytes)", path, unsigned(len));
     }
     esp_http_client_close(http);
     return ok;
+}
+
+bool EpeverClient::poll(esp_http_client_handle_t http, SolarStatus &status)
+{
+    size_t len = 0;
+    if (!get(http, "/api/status", response_, kResponseSize, len)) return false;
+    if (!parse(response_, len, status)) {
+        ESP_LOGW(TAG, "GET /api/status: bad reply (%u bytes)", unsigned(len));
+        return false;
+    }
+    return true;
+}
+
+void EpeverClient::setHistoryEnabled(bool enabled)
+{
+    if (!mutex_) return;  // the client is off
+    history_enabled_ = enabled;
+    if (enabled && task_) xTaskNotifyGive(task_);  // don't wait for the next poll
+}
+
+void EpeverClient::getHistory(SolarHistory &history) const
+{
+    if (!mutex_) return;
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    if (history.version != history_.version) history = history_;
+    xSemaphoreGive(mutex_);
+}
+
+/* Read the history if it is time to. Called after a successful poll. */
+void EpeverClient::updateHistory(esp_http_client_handle_t http)
+{
+    if (!history_enabled_) return;
+    const int64_t now = esp_timer_get_time();
+    const bool have = history_read_us_ != 0;
+    if (have && now - history_read_us_ < kHistoryIntervalUs) return;
+    if (history_attempt_us_ != 0 && now - history_attempt_us_ < kHistoryRetryUs) return;
+    history_attempt_us_ = now;
+
+    /* Not older than one missed refresh: the times in it are relative to when it was read. */
+    const bool stale = have && now - history_read_us_ >= 2 * kHistoryIntervalUs;
+    if (stale) {
+        history_read_us_ = 0;
+        xSemaphoreTake(mutex_, portMAX_DELAY);
+        history_.state = SolarHistory::State::Loading;
+        history_.version++;
+        xSemaphoreGive(mutex_);
+    }
+
+    if (!history_response_) {
+        history_response_ = static_cast<char *>(
+            heap_caps_malloc_prefer(kHistoryResponseSize, 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT));
+        if (!history_response_) return;
+    }
+    size_t len = 0;
+    bool ok = get(http, "/api/history", history_response_, kHistoryResponseSize, len);
+    /* Parsed in place under the lock: it takes well under a millisecond, and a second
+     * SolarHistory would not fit comfortably on the stack. */
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    if (ok) {
+        ok = parseHistory(history_response_, history_);
+        if (ok) {
+            history_.state = SolarHistory::State::Ok;
+            history_read_us_ = now;
+        } else {
+            history_read_us_ = 0;  // history_ may be half overwritten
+        }
+        history_.version++;
+    }
+    if (!ok && history_read_us_ == 0 && history_.state != SolarHistory::State::Failed) {
+        history_.state = SolarHistory::State::Failed;
+        history_.version++;
+    }
+    xSemaphoreGive(mutex_);
+    if (!ok) ESP_LOGW(TAG, "GET /api/history failed (%u bytes)", unsigned(len));
+}
+
+/*
+ * {"bucketSec":300,"ageSec":112,"watts":[null,0,14,...]}
+ *
+ * Read by hand: cJSON would make 288 small allocations, about 20 KB, in internal RAM.
+ */
+bool EpeverClient::parseHistory(const char *json, SolarHistory &history)
+{
+    auto find = [json](const char *key) -> const char * {
+        const char *p = std::strstr(json, key);
+        return p ? p + std::strlen(key) : nullptr;
+    };
+    const char *bucket = find("\"bucketSec\":");
+    const char *age = find("\"ageSec\":");
+    const char *p = find("\"watts\":[");
+    if (!bucket || !age || !p) return false;
+    history.bucket_sec = static_cast<int>(std::strtol(bucket, nullptr, 10));
+    history.age_sec = std::max(0, static_cast<int>(std::strtol(age, nullptr, 10)));
+
+    size_t count = 0;
+    for (;;) {
+        if (count == history.watts.size()) return false;
+        if (std::strncmp(p, "null", 4) == 0) {
+            history.watts[count++] = SolarHistory::kNoData;
+            p += 4;
+        } else {
+            char *end = nullptr;
+            const float w = std::strtof(p, &end);
+            if (end == p) return false;
+            history.watts[count++] =
+                static_cast<uint16_t>(std::clamp(w, 0.0f, 65534.0f) + 0.5f);
+            p = end;
+        }
+        if (*p == ']') break;
+        if (*p++ != ',') return false;  // also the end of a truncated reply
+    }
+    history.count = static_cast<uint16_t>(count);
+    /* The graph's time axis is fixed at 24 hours */
+    return history.bucket_sec > 0 && static_cast<int>(count) * history.bucket_sec == 24 * 3600;
 }
 
 bool EpeverClient::parse(const char *json, size_t len, SolarStatus &status)

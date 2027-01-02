@@ -27,6 +27,7 @@ JKBmsBle jk_bms;
 EpeverClient epever;
 BatteryData batteries[kNumBatteries];     // written by the BMS client
 BatteryData ui_batteries[kNumBatteries];  // copy for the UI
+SolarHistory solar_history;               // copy for the UI
 
 void init_nvs()
 {
@@ -61,8 +62,9 @@ void update_overview()
     }
 }
 
-/* Short status text for the overview's solar card (it has room for about 8 characters). */
-const char *solar_status_text(const SolarStatus &solar)
+/* Short text for a battery fault reported by the Epever, or null. The overview's solar card has
+ * room for about 8 characters. */
+const char *solar_fault_text(const SolarStatus &solar)
 {
     static constexpr struct {
         const char *api;
@@ -78,32 +80,44 @@ const char *solar_status_text(const SolarStatus &solar)
     for (const auto &state : kBatteryStates) {
         if (std::strcmp(solar.battery_state, state.api) == 0) return state.text;
     }
-    if (std::strcmp(solar.charging, "Not charging") == 0) return "Off";
-    return solar.charging[0] ? solar.charging : nullptr;  // "Float", "Boost", "Equalize"
+    return nullptr;
 }
 
-/* Overview solar card: the PV power and the charge state. */
+/* Short text for the charge state: "Off", "Float", "Boost" or "Equalize". */
+const char *solar_charge_text(const SolarStatus &solar)
+{
+    if (std::strcmp(solar.charging, "Not charging") == 0) return "Off";
+    return solar.charging[0] ? solar.charging : nullptr;
+}
+
+/* Solar card and solar details: the values, and the charge state, a fault or the link state. */
 void update_solar()
 {
     const SolarStatus solar = epever.getStatus();
+    epever.getHistory(solar_history);
+    ui::SolarView view;
     switch (solar.link) {
     case SolarStatus::Link::Off:
-        app.overview().set_solar(std::nullopt, nullptr);
         break;
     case SolarStatus::Link::NoWifi:
-        app.overview().set_solar(std::nullopt, "No WiFi");
+        view.status = "No WiFi";
         break;
     case SolarStatus::Link::NoReply:
-        app.overview().set_solar(std::nullopt, "No reply");
+        view.status = "No reply";
         break;
     case SolarStatus::Link::Ok:
-        if (solar.hasData() && solar.age_ms <= kSolarStaleMs) {
-            app.overview().set_solar(solar.pv_w, solar_status_text(solar));
+        view.live = solar.hasData() && solar.age_ms <= kSolarStaleMs;
+        if (!view.live) {
+            view.status = "No data";  // Epever not answering
+        } else if (const char *fault = solar_fault_text(solar)) {
+            view.fault = true;
+            view.status = fault;
         } else {
-            app.overview().set_solar(std::nullopt, "No data");  // Epever not answering
+            view.status = solar_charge_text(solar);
         }
         break;
     }
+    app.update_solar(solar, view, solar_history);
 }
 
 }  // namespace
@@ -127,6 +141,7 @@ extern "C" void app_main(void)
         jk_bms.setMonitoringEnabled(enabled);
         bms_settings::save_monitoring(enabled);
     };
+    callbacks.solar_history = [](bool enabled) { epever.setHistoryEnabled(enabled); };
     jk_bms.setMonitoringEnabled(bms_settings::load_monitoring());
     app.create(std::move(callbacks));
 

@@ -11,7 +11,7 @@ void App::create(Callbacks callbacks)
     cb_ = std::move(callbacks);
 
     /* The overview takes the lock itself and loads its screen. */
-    overview_.create([this] { show(Page::List); });
+    overview_.create([this] { show(Page::List); }, [this] { show(Page::Solar); });
 
     LvglLock lock;
 
@@ -43,6 +43,8 @@ void App::create(Callbacks callbacks)
         show(Page::List);
     };
     select_.create(std::move(select_cb));
+
+    solar_.create([this] { show(Page::Overview); });
 }
 
 void App::update(const BatteryData *batteries, uint8_t count, const std::vector<FoundBms> &found,
@@ -56,10 +58,20 @@ void App::update(const BatteryData *batteries, uint8_t count, const std::vector<
     refresh();
 }
 
+void App::update_solar(const SolarStatus &solar, const SolarView &view, const SolarHistory &history)
+{
+    LvglLock lock;
+    overview_.set_solar(view.live ? std::optional<float>(solar.pv_w) : std::nullopt, view.status);
+    solar_.update(solar, view, history);  // also while hidden, so that it opens with current values
+}
+
 void App::show(Page page)
 {
     LvglLock lock;  // recursive: also fine when called from an LVGL event
     if (page_ == Page::Select && page != Page::Select && cb_.stop_discovery) cb_.stop_discovery();
+    if ((page == Page::Solar) != (page_ == Page::Solar) && cb_.solar_history) {
+        cb_.solar_history(page == Page::Solar);
+    }
     page_ = page;
     switch (page) {
         case Page::Overview:
@@ -76,6 +88,9 @@ void App::show(Page page)
             if (cb_.start_discovery) cb_.start_discovery();
             lv_screen_load(select_.screen());
             break;
+        case Page::Solar:
+            lv_screen_load(solar_.screen());
+            break;
     }
     refresh();
 }
@@ -85,6 +100,8 @@ void App::refresh()
     switch (page_) {
         case Page::Overview:
             break;  // updated directly through overview()
+        case Page::Solar:
+            break;  // updated by update_solar()
         case Page::List:
             list_.update(batteries_.data(), count_, monitoring(), !cb_.can_monitor || cb_.can_monitor());
             break;

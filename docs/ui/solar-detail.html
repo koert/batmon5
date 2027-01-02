@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>batmon5 – solar detail screen (mock-up)</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+<!--
+  batmon5 solar detail screen, 320x240 landscape (ILI9341), same style as battery-detail.html.
+  Firmware: main/ui_solar.cpp.
+  Opened by tapping the solar card on the overview; the back arrow returns to the overview.
+  Fonts: LVGL Montserrat 14 only.
+  Palette:
+    background #101418   card #1B2128   track/grid #2A323C
+    label      #9AA5B1   value #FFFFFF  solar #FFC940
+    ok #3DDC84   warn #FFB020   offline #5C6670
+
+  Header: link dot and status text, the same text as on the overview solar card.
+    Green dot = live values; amber dot and text = battery fault reported by the controller;
+    grey dot = no live values (No WiFi / No reply / No data).
+
+  Graph (GET /api/history of ../epever: 288 averages of 5 min, oldest first):
+    - This is the charging power: what the controller delivers after its own losses, so slightly less
+      than the panel power in the table. The API has no history of the panel power itself.
+    - The solar controller has no clock, so the time axis is relative: -24 h ... now.
+    - y axis: 0, half and maximum. Maximum = the peak rounded up to 100, 200, 300, 400, 600, 800 W...;
+      at least 100 W, so that a dull day doesn't look like a sunny one.
+    - null = no data: a gap in the line, not 0 W.
+    - Peak = highest 5-minute average. Energy = sum(watts) * bucketSec / 3600, nulls skipped and
+      the newest average counted for ageSec only; Wh below 1000, else kWh with two decimals. Both cover the last 24 hours, not the calendar day.
+    - Load it when the screen opens and every 5 minutes while it is open; "Loading..." in the plot
+      until the first reply.
+    - Without a link to the solar controller: no line, "No data" in the plot. With a link but no answer
+      from the Epever ("No data" status) the history is still shown.
+
+  Table (GET /api/status, all fields already in SolarStatus):
+    Panel   = pv.v / .a / .w          Battery = battery.v / .a / .w (into the battery)
+    Load    = load.v / .a / .w        SOC     = battery.soc, the controller's own estimate: it can
+                                                differ from the BMS value on the overview
+    Temp    = battery.temp / deviceTemp (battery / controller)
+    Unknown values show "--" without a unit.
+
+  LVGL: drawn in a draw event, not with lv_chart: with more points (288) than pixels (252) lv_chart
+  switches to vertical bars, and it has no area fill.
+-->
+<style>
+  body { margin: 0; padding: 32px; background: #2B2F36; color: #D5DAE0;
+         font-family: system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.intro { margin: 0 0 24px; color: #9AA5B1; max-width: 70ch; }
+  .gallery { display: flex; flex-wrap: wrap; gap: 40px; }
+  figure { margin: 0; }
+  figcaption { margin-top: 8px; font-size: 13px; color: #9AA5B1; max-width: 640px; }
+  .zoom { zoom: 2; }
+
+  /* ---- device screen ---- */
+  .screen { width: 320px; height: 240px; box-sizing: border-box; overflow: hidden;
+            background: #101418; color: #FFFFFF; display: flex; flex-direction: column;
+            font-family: Montserrat, 'Segoe UI', Arial, sans-serif; font-size: 14px; }
+  .lbl { color: #9AA5B1; }
+  .b { font-weight: 600; }
+  .title { font-weight: 600; color: #9AA5B1; letter-spacing: 1px; }
+  .warn { color: #FFB020; }
+
+  .hdr { height: 40px; flex-shrink: 0; display: flex; align-items: center; }
+  .back { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+          color: #9AA5B1; }
+  .dot { width: 8px; height: 8px; border-radius: 4px; margin: 0 6px 0 8px; flex-shrink: 0; }
+
+  .body { flex-grow: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 0 6px 6px; }
+  .card { background: #1B2128; border-radius: 8px; box-sizing: border-box; padding: 6px 10px; }
+  .graph { height: 104px; }
+  .sum { height: 18px; line-height: 18px; display: flex; justify-content: space-between; }
+  .graph svg { display: block; }
+  .graph text { font-size: 14px; fill: #9AA5B1; }
+
+  .table { height: 84px; padding: 4px 10px; }
+  .row { height: 19px; line-height: 19px; display: flex; }
+  .row > * { white-space: nowrap; }
+  .row .k { width: 66px; }
+  .row .v { width: 74px; text-align: right; font-weight: 600; }
+  .row .r { margin-left: auto; }
+</style>
+</head>
+<body>
+<h1>batmon5 – solar detail screen</h1>
+<p class="intro">Mock-up at 2× zoom of the 320×240 display. Tapping the solar card on the overview opens
+this screen: the charging power of the last 24 hours, and the live values of the solar controller.
+The graphs show made-up sample data.</p>
+
+<div class="gallery" id="gallery"></div>
+
+<script>
+/* Each screen is built from sample data, so that the peak and energy always match the graph. */
+const BUCKETS = 288, BUCKET_SEC = 300;
+
+/* Sample history ending at hour `now`: sun from 6:30 to 20:30, peak `max` W; clouds(h) = 0..1. */
+function day(now, max, clouds = () => 1) {
+  return Array.from({ length: BUCKETS }, (_, i) => {
+    const h = (now - (BUCKETS - 1 - i) / 12 + 24) % 24;
+    const sun = Math.max(0, Math.sin((h - 6.5) / 14 * Math.PI));
+    return h < 6.5 || h > 20.5 ? 0 : Math.round(max * Math.pow(sun, 1.4) * clouds(h));
+  });
+}
+const cloudy = h => (h > 10 && h < 11.2) ? 0.5 + 0.1 * Math.sin(h * 9) + 0.08 * Math.sin(h * 23)
+                  : (h > 13.2 && h < 16) ? 0.68 + 0.16 * Math.sin(h * 5) + 0.1 * Math.sin(h * 13) : 1;
+
+const SCREENS = [
+  { caption: '1. Charging – partly cloudy, early afternoon',
+    status: 'Boost', dot: '#3DDC84',
+    watts: (() => { const w = day(13.6, 236, cloudy); w[BUCKETS - 1] = 111; return w; })(),
+    panel: ['38.20', '3.1', '118'], battery: ['27.12', '4.1', '111'], load: ['27.10', '0.4', '11'],
+    soc: '87', temp: '21.5 / 28.0' },
+  { caption: '2. Night – not charging (“Off”, as on the overview); the graph still shows the past day',
+    status: 'Off', dot: '#3DDC84', watts: day(23, 318),
+    panel: ['0.60', '0.0', '0'], battery: ['26.48', '0.0', '0'], load: ['26.45', '1.2', '32'],
+    soc: '94', temp: '17.0 / 17.5' },
+  { caption: '3. Battery fault (amber), and a solar controller that restarted 5 hours ago: no line before that. '
+           + 'Peak and energy cover only the data there is',
+    status: 'Too cold', dot: '#FFB020', warn: true,
+    watts: day(12, 82).map((w, i) => i < BUCKETS - 60 ? null : w),
+    panel: ['36.90', '2.2', '81'], battery: ['26.71', '2.9', '77'], load: ['26.70', '0.0', '0'],
+    soc: '71', temp: '-1.5 / 4.0' },
+  { caption: '4. Solar controller not reachable – no values and no graph',
+    status: 'No WiFi', dot: '#5C6670' },
+];
+
+function niceMax(peak) {
+  for (let step = 100; ; step *= 2)
+    for (const m of [1, 2, 3, 4]) if (peak <= m * step) return m * step;
+}
+
+function graph(watts) {
+  const x0 = 32, x1 = 284, y0 = 9, y1 = 57;   // plot area; the x labels are below it
+  const known = (watts || []).filter(w => w !== null);
+  const max = niceMax(Math.max(0, ...known));
+  const x = i => x0 + (x1 - x0) * i / (BUCKETS - 1), y = w => y1 - (y1 - y0) * w / max;
+  let svg = '<svg width="288" height="74" viewBox="0 0 288 74" role="img" '
+          + 'aria-label="Charging power over the last 24 hours">';
+  for (const v of [max, max / 2, 0])
+    svg += `<path d="M${x0} ${y(v) + .5}H${x1}" stroke="#2A323C"/>`
+         + (known.length ? `<text x="${x0 - 5}" y="${y(v) + 5}" text-anchor="end">${v}</text>` : '');
+  ['-24h', '-18h', '-12h', '-6h', 'now'].forEach((t, i) => {
+    svg += `<text x="${i == 4 ? 288 : x0 + (x1 - x0) * i / 4}" y="73" text-anchor="${i == 4 ? 'end' : i ? 'middle' : 'start'}">${t}</text>`;
+  });
+  // one line and area per run of known values
+  for (let i = 0; known.length && i < BUCKETS; i++) {
+    if (watts[i] === null) continue;
+    let j = i, pts = [];
+    for (; j < BUCKETS && watts[j] !== null; j++) pts.push(`${x(j).toFixed(1)} ${y(watts[j]).toFixed(1)}`);
+    svg += `<path d="M${x(i)} ${y1}L${pts.join('L')}L${x(j - 1)} ${y1}Z" fill="#FFC940" fill-opacity=".1"/>`
+         + `<path d="M${pts.join('L')}" fill="none" stroke="#FFC940" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    i = j;
+  }
+  if (!known.length) svg += `<text x="${(x0 + x1) / 2}" y="24" text-anchor="middle">No data</text>`;
+  return svg + '</svg>';
+}
+
+const val = (v, unit) => v === undefined ? '<span class="lbl">--</span>' : `${v} <span class="lbl">${unit}</span>`;
+
+function summary(watts) {
+  if (!watts) return ['--', '--'].map(v => `<span class="lbl">${v}</span>`);
+  const known = watts.filter(w => w !== null);
+  const wh = known.reduce((a, b) => a + b, 0) * BUCKET_SEC / 3600;
+  return [val(Math.max(...known), 'W'), wh < 1000 ? val(Math.round(wh), 'Wh') : val((wh / 1000).toFixed(2), 'kWh')];
+}
+
+function screen(s) {
+  const [peak, energy] = summary(s.watts);
+  const row = (name, v = []) => `<div class="row"><span class="k lbl">${name}</span><span class="v">${val(v[0], 'V')}</span>`
+    + `<span class="v">${val(v[1], 'A')}</span><span class="v">${val(v[2], 'W')}</span></div>`;
+  return `<figure><div class="zoom"><div class="screen">
+    <div class="hdr">
+      <span class="back"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 L5 8 L10 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="title">SOLAR</span><span class="dot" style="background:${s.dot}"></span>
+      <span class="${s.warn ? 'warn' : 'lbl'}">${s.status}</span>
+    </div>
+    <div class="body">
+      <div class="card graph">
+        <div class="sum"><span class="title">24 H</span><span><span class="lbl">Peak</span> <span class="b">${peak}</span></span><span class="b">${energy}</span></div>
+        ${graph(s.watts)}
+      </div>
+      <div class="card table">
+        ${row('Panel', s.panel)}${row('Battery', s.battery)}${row('Load', s.load)}
+        <div class="row"><span class="k lbl">SOC</span><span class="b">${val(s.soc, '%')}</span>
+          <span class="r"><span class="lbl">Temp</span>&nbsp; <span class="b">${val(s.temp, '°C')}</span></span></div>
+      </div>
+    </div>
+  </div></div><figcaption>${s.caption}</figcaption></figure>`;
+}
+document.getElementById('gallery').innerHTML = SCREENS.map(screen).join('');
+</script>
+</body>
+</html>
