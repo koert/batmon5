@@ -16,13 +16,13 @@ namespace {
 
 using Buf = std::array<char, 24>;
 
-/* Graph area in the card, in the coordinates of the design's 288x74 SVG */
+/* Graph area in the card, in the coordinates of the design's 288x112 SVG */
 constexpr int32_t kGraphW = 288;
-constexpr int32_t kGraphH = 74;
+constexpr int32_t kGraphH = 112;
 constexpr int32_t kPlotX0 = 32;
 constexpr int32_t kPlotX1 = 284;
 constexpr int32_t kPlotY0 = 9;
-constexpr int32_t kPlotY1 = 57;
+constexpr int32_t kPlotY1 = 95;
 constexpr int32_t kPlotW = kPlotX1 - kPlotX0;
 constexpr int32_t kPlotH = kPlotY1 - kPlotY0;
 constexpr int32_t kLineW = 2;
@@ -110,23 +110,15 @@ void SolarDetailScreen::create(std::function<void()> on_back)
     lv_obj_set_style_pad_row(body, 6, 0);
 
     lv_obj_t *graph = card_create(body);
-    lv_obj_set_size(graph, LV_PCT(100), 104);
+    lv_obj_set_size(graph, LV_PCT(100), 142);
     lv_obj_set_style_pad_ver(graph, 6, 0);
     create_graph(graph);
 
     lv_obj_t *table = card_create(body);
-    lv_obj_set_size(table, LV_PCT(100), 84);
+    lv_obj_set_size(table, LV_PCT(100), 46);
     lv_obj_set_style_pad_ver(table, 4, 0);
     create_power_row(table, "Panel", panel_);
     create_power_row(table, "Battery", battery_);
-    create_power_row(table, "Load", load_);
-
-    lv_obj_t *last = table_row_create(table, "SOC");
-    soc_.create(last, "%");
-    lv_obj_set_flex_grow(soc_.obj(), 1);
-    lv_obj_t *temp_label = text_create(last, "Temp", font::kSmall, color::kLabel);
-    lv_obj_set_style_margin_right(temp_label, 8, 0);
-    temp_.create(last, "°C");
 }
 
 void SolarDetailScreen::create_graph(lv_obj_t *parent)
@@ -153,7 +145,7 @@ void SolarDetailScreen::create_graph(lv_obj_t *parent)
         y_labels_[i] = graph_label_create(graph, "", 0, y + 5, kPlotX0 - 5, LV_TEXT_ALIGN_RIGHT);
     }
     /* The controller has no clock: times are relative to now */
-    constexpr int32_t kBaseline = 73;
+    constexpr int32_t kBaseline = 111;
     constexpr int32_t kW = 50;
     graph_label_create(graph, "-24h", kPlotX0, kBaseline, kW, LV_TEXT_ALIGN_LEFT);
     graph_label_create(graph, "-18h", kPlotX0 + kPlotW / 4 - kW / 2, kBaseline, kW,
@@ -182,7 +174,7 @@ void SolarDetailScreen::create_graph(lv_obj_t *parent)
         },
         LV_EVENT_DRAW_MAIN, this);
 
-    message_ = graph_label_create(graph, "No data", kPlotX0, 26, kPlotW, LV_TEXT_ALIGN_CENTER);
+    message_ = graph_label_create(graph, "No data", kPlotX0, 36, kPlotW, LV_TEXT_ALIGN_CENTER);
 }
 
 void SolarDetailScreen::create_power_row(lv_obj_t *parent, const char *label, PowerRow &row)
@@ -215,16 +207,6 @@ void SolarDetailScreen::update(const SolarStatus &solar, const SolarView &view,
 
     show_power_row(panel_, view.live, solar.pv_v, solar.pv_a, solar.pv_w);
     show_power_row(battery_, view.live, solar.battery_v, solar.battery_a, solar.battery_w);
-    show_power_row(load_, view.live, solar.load_v, solar.load_a, solar.load_w);
-    show_number(soc_, view.live, static_cast<float>(solar.battery_soc), 0);
-    if (view.live) {
-        Buf buf;
-        std::snprintf(buf.data(), buf.size(), "%.1f / %.1f", static_cast<double>(solar.battery_temp),
-                      static_cast<double>(solar.device_temp));
-        temp_.set(buf.data());
-    } else {
-        temp_.set("--", color::kLabel);
-    }
 
     /* The history doesn't need live values: the solar controller keeps it while the Epever is
      * silent. Without a link its relative times would be wrong, so it isn't shown then. */

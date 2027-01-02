@@ -52,8 +52,7 @@ private:
     lv_obj_t *message_ = nullptr;             // "No data" in the plot
     std::array<lv_obj_t *, 3> y_labels_{};    // maximum, half, 0
 
-    PowerRow panel_, battery_, load_;
-    ValueUnit soc_, temp_;
+    PowerRow panel_, battery_;
 
     /* The plotted data, kept here because drawing happens later */
     std::array<uint16_t, SolarHistory::kMaxPoints> watts_{};

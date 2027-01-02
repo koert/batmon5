@@ -33,11 +33,9 @@
     - Without a link to the solar controller: no line, "No data" in the plot. With a link but no answer
       from the Epever ("No data" status) the history is still shown.
 
-  Table (GET /api/status, all fields already in SolarStatus):
+  Table (GET /api/status, all fields already in SolarStatus; the load, SOC
+  and temperature values are not shown):
     Panel   = pv.v / .a / .w          Battery = battery.v / .a / .w (into the battery)
-    Load    = load.v / .a / .w        SOC     = battery.soc, the controller's own estimate: it can
-                                                differ from the BMS value on the overview
-    Temp    = battery.temp / deviceTemp (battery / controller)
     Unknown values show "--" without a unit.
 
   LVGL: drawn in a draw event, not with lv_chart: with more points (288) than pixels (252) lv_chart
@@ -69,17 +67,16 @@
 
   .body { flex-grow: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 0 6px 6px; }
   .card { background: #1B2128; border-radius: 8px; box-sizing: border-box; padding: 6px 10px; }
-  .graph { height: 104px; }
+  .graph { height: 142px; }
   .sum { height: 18px; line-height: 18px; display: flex; justify-content: space-between; }
   .graph svg { display: block; }
   .graph text { font-size: 14px; fill: #9AA5B1; }
 
-  .table { height: 84px; padding: 4px 10px; }
+  .table { height: 46px; padding: 4px 10px; }
   .row { height: 19px; line-height: 19px; display: flex; }
   .row > * { white-space: nowrap; }
   .row .k { width: 66px; }
   .row .v { width: 74px; text-align: right; font-weight: 600; }
-  .row .r { margin-left: auto; }
 </style>
 </head>
 <body>
@@ -109,18 +106,15 @@ const SCREENS = [
   { caption: '1. Charging – partly cloudy, early afternoon',
     status: 'Boost', dot: '#3DDC84',
     watts: (() => { const w = day(13.6, 236, cloudy); w[BUCKETS - 1] = 111; return w; })(),
-    panel: ['38.20', '3.1', '118'], battery: ['27.12', '4.1', '111'], load: ['27.10', '0.4', '11'],
-    soc: '87', temp: '21.5 / 28.0' },
+    panel: ['38.20', '3.1', '118'], battery: ['27.12', '4.1', '111'] },
   { caption: '2. Night – not charging (“Off”, as on the overview); the graph still shows the past day',
     status: 'Off', dot: '#3DDC84', watts: day(23, 318),
-    panel: ['0.60', '0.0', '0'], battery: ['26.48', '0.0', '0'], load: ['26.45', '1.2', '32'],
-    soc: '94', temp: '17.0 / 17.5' },
+    panel: ['0.60', '0.0', '0'], battery: ['26.48', '0.0', '0'] },
   { caption: '3. Battery fault (amber), and a solar controller that restarted 5 hours ago: no line before that. '
            + 'Peak and energy cover only the data there is',
     status: 'Too cold', dot: '#FFB020', warn: true,
     watts: day(12, 82).map((w, i) => i < BUCKETS - 60 ? null : w),
-    panel: ['36.90', '2.2', '81'], battery: ['26.71', '2.9', '77'], load: ['26.70', '0.0', '0'],
-    soc: '71', temp: '-1.5 / 4.0' },
+    panel: ['36.90', '2.2', '81'], battery: ['26.71', '2.9', '77'] },
   { caption: '4. Solar controller not reachable – no values and no graph',
     status: 'No WiFi', dot: '#5C6670' },
 ];
@@ -131,17 +125,17 @@ function niceMax(peak) {
 }
 
 function graph(watts) {
-  const x0 = 32, x1 = 284, y0 = 9, y1 = 57;   // plot area; the x labels are below it
+  const x0 = 32, x1 = 284, y0 = 9, y1 = 95;   // plot area; the x labels are below it
   const known = (watts || []).filter(w => w !== null);
   const max = niceMax(Math.max(0, ...known));
   const x = i => x0 + (x1 - x0) * i / (BUCKETS - 1), y = w => y1 - (y1 - y0) * w / max;
-  let svg = '<svg width="288" height="74" viewBox="0 0 288 74" role="img" '
+  let svg = '<svg width="288" height="112" viewBox="0 0 288 112" role="img" '
           + 'aria-label="Charging power over the last 24 hours">';
   for (const v of [max, max / 2, 0])
     svg += `<path d="M${x0} ${y(v) + .5}H${x1}" stroke="#2A323C"/>`
          + (known.length ? `<text x="${x0 - 5}" y="${y(v) + 5}" text-anchor="end">${v}</text>` : '');
   ['-24h', '-18h', '-12h', '-6h', 'now'].forEach((t, i) => {
-    svg += `<text x="${i == 4 ? 288 : x0 + (x1 - x0) * i / 4}" y="73" text-anchor="${i == 4 ? 'end' : i ? 'middle' : 'start'}">${t}</text>`;
+    svg += `<text x="${i == 4 ? 288 : x0 + (x1 - x0) * i / 4}" y="111" text-anchor="${i == 4 ? 'end' : i ? 'middle' : 'start'}">${t}</text>`;
   });
   // one line and area per run of known values
   for (let i = 0; known.length && i < BUCKETS; i++) {
@@ -152,7 +146,7 @@ function graph(watts) {
          + `<path d="M${pts.join('L')}" fill="none" stroke="#FFC940" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
     i = j;
   }
-  if (!known.length) svg += `<text x="${(x0 + x1) / 2}" y="24" text-anchor="middle">No data</text>`;
+  if (!known.length) svg += `<text x="${(x0 + x1) / 2}" y="34" text-anchor="middle">No data</text>`;
   return svg + '</svg>';
 }
 
@@ -181,9 +175,7 @@ function screen(s) {
         ${graph(s.watts)}
       </div>
       <div class="card table">
-        ${row('Panel', s.panel)}${row('Battery', s.battery)}${row('Load', s.load)}
-        <div class="row"><span class="k lbl">SOC</span><span class="b">${val(s.soc, '%')}</span>
-          <span class="r"><span class="lbl">Temp</span>&nbsp; <span class="b">${val(s.temp, '°C')}</span></span></div>
+        ${row('Panel', s.panel)}${row('Battery', s.battery)}
       </div>
     </div>
   </div></div><figcaption>${s.caption}</figcaption></figure>`;
